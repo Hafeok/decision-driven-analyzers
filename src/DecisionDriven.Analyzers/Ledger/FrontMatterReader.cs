@@ -16,8 +16,8 @@ namespace DecisionDriven.Analyzers.Ledger;
 /// <para>
 /// Not a YAML parser. The front matter shape is fixed by the format the bundle documents, and this
 /// reads exactly that shape: a <c>set</c>, a <c>namespace</c>, and a <c>decisions</c> list whose
-/// entries carry <c>key</c>, <c>statement</c>, and optionally <c>accepted-by</c>, <c>accepted-at</c>
-/// and <c>revoked-at</c>. Anything else on the line is ignored rather than guessed at.
+/// entries carry <c>key</c>, <c>statement</c>, and optionally <c>accepted-by</c>, <c>accepted-at</c>,
+/// <c>revoked-at</c> and <c>tolerance</c>. Anything else on the line is ignored rather than guessed at.
 /// </para>
 /// </remarks>
 internal static class FrontMatterReader
@@ -136,6 +136,10 @@ internal static class FrontMatterReader
             {
                 current.RevokedAt = value;
             }
+            else if (TryReadScalar(line, "tolerance", out value))
+            {
+                current.Tolerance = value;
+            }
         }
 
         if (setId is null || ledgerNamespace is null)
@@ -175,6 +179,18 @@ internal static class FrontMatterReader
                 Key = key,
                 Statement = entry.Statement,
             };
+
+            if (entry.Tolerance is { Length: > 0 } tolerance)
+            {
+                version.Tolerance = Tolerance.Parse(tolerance);
+
+                // MeasuredRules.ToleranceIsOnADecision: a tolerance that reads as none would pass
+                // exactly what it was written to stop, so an unreadable one is said.
+                if (version.Tolerance is null)
+                {
+                    ns.UnreadableTolerances.Add((key, tolerance, sourcePath));
+                }
+            }
 
             decision.Versions.Add(version);
 
@@ -256,5 +272,7 @@ internal static class FrontMatterReader
         internal string? AcceptedAt { get; set; }
 
         internal string? RevokedAt { get; set; }
+
+        internal string? Tolerance { get; set; }
     }
 }

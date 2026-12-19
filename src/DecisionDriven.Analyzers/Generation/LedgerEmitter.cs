@@ -165,6 +165,24 @@ internal static class LedgerEmitter
         builder.Append("            public const string Key = \"").Append(EscapeLiteral(key)).Append("\";\n");
         builder.Append("\n            /// <summary>The ledger namespace the decision lives in.</summary>\n");
         builder.Append("            public const string Namespace = \"").Append(EscapeLiteral(decision.Namespace)).Append("\";\n");
+
+        // MeasuredRules.ToleranceIsOnADecision: carried on the type so that a rule reads it from
+        // the compilation, where the type's [Obsolete] already says whether it is accepted.
+        if (tip.Tolerance is { } tolerance)
+        {
+            builder.Append("\n            /// <summary>The tolerance this decision sets: a measure, max or min with a number between 0 and 1, and a scope.</summary>\n");
+            builder.Append("            public const string Tolerance = \"")
+                .Append(EscapeLiteral(tolerance.Measure)).Append(' ')
+                .Append(tolerance.Bound).Append(' ')
+                .Append(tolerance.ValueText);
+
+            if (tolerance.Scope.Length > 0)
+            {
+                builder.Append(' ').Append(EscapeLiteral(tolerance.Scope));
+            }
+
+            builder.Append("\";\n");
+        }
         builder.Append("        }\n");
     }
 

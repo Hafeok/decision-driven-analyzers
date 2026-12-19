@@ -13,6 +13,14 @@ consumer that builds with warnings as errors, and are recorded as such.
 
 ### Added
 
+- **A tolerance on a decision.** A decision in the interim front matter may carry
+  `tolerance: <measure> max|min <number> [<scope>]`: a measure id, a bound between 0 and 1, and an
+  assembly name or prefix. The generator carries it on the decision's type as
+  `public const string Tolerance`, and the measured rules read it from there. Only a tolerance on
+  an accepted decision binds, and the tightest of several applies. A line that cannot be read is
+  **`DDGEN0007`**, an error. A decision with no tolerance is emitted exactly as before
+  (`MeasuredRules.ToleranceIsOnADecision`;
+  [#155](https://github.com/Hafeok/decision-driven-analyzers/issues/155)).
 - **`DD0028`**, tier 2: a transaction reaches one store. A call to a member named in
   `ArchWritingMembers` that is inside a transaction and goes to anything but the transaction's
   own store is reported at the call, because the transaction cannot revert it. The store is the

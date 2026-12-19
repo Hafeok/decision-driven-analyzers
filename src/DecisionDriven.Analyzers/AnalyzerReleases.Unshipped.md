@@ -11,6 +11,7 @@ DDGEN0003 | DecisionDriven.Ledger | Error | Decision key changed between version
 DDGEN0004 | DecisionDriven.Ledger | Error | Unparseable line in the ledger export
 DDGEN0005 | DecisionDriven.Ledger | Error | Decision key collides with a member the generator emits
 DDGEN0006 | DecisionDriven.Ledger | Warning | Acceptance revoked on the acceptance node
+DDGEN0007 | DecisionDriven.Ledger | Error | Tolerance on a decision cannot be read
 DD0001 | DecisionDriven | Error | Reference does not point strictly downward, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0001.md)
 DD0002 | DecisionDriven | Error | InternalsVisibleTo grants access to something that is not a test assembly, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0002.md)
 DD0003 | DecisionDriven | Error | Service resolved at runtime outside the composition root, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0003.md)

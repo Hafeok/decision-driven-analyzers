@@ -83,6 +83,22 @@ internal static class LedgerDiagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    /// <summary>A tolerance line that is not a tolerance.</summary>
+    /// <remarks>
+    /// <c>MeasuredRules.ToleranceIsOnADecision</c>. An error and not a warning: a tolerance dropped
+    /// because it could not be read leaves the measure with none, which hides every site it was
+    /// written to gate.
+    /// </remarks>
+    internal static readonly DiagnosticDescriptor UnreadableTolerance = new DiagnosticDescriptor(
+        id: "DDGEN0007",
+        title: "Tolerance on a decision cannot be read",
+        messageFormat: "{0}: the tolerance '{1}' on decision '{2}' is not '<measure> max|min <number between 0 and 1> [<assembly name or prefix>]'. "
+            + "Decide: write it in that form, or remove the line if the decision sets no tolerance. "
+            + "A tolerance that cannot be read is not applied, and the measure it names is then gated by nothing.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     /// <summary>An acceptance revoked on its own node, the shape the export no longer writes.</summary>
     /// <remarks>
     /// <c>DecisionsAsTypes.RevocationIsItsOwnNode</c>. The ledger has ruled that a revocation is a

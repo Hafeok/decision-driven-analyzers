@@ -98,6 +98,10 @@ These are the places where the generator's behaviour is waiting on the format ra
 3. **`ledger:key` is pending.** The key is a version-level field the format does not carry yet
    (`DecisionsAsTypes.VersionLevelKeyCarriedAcrossSupersession`). Until it does, the interim front
    matter is the only input that has one.
+4. **No tolerance in the export.** A tolerance (`MeasuredRules.ToleranceIsOnADecision`) is read
+   from the interim front matter only. The export has no predicate for it, and an export with none
+   reads as it always has. Closing this needs a version-level predicate in the format, carrying
+   the measure, the bound, the number and the scope.
 
 ## What the report writes back
 
@@ -142,6 +146,7 @@ decisions:
     accepted-by: mailto:<identity>   # optional; absent = unaccepted
     accepted-at: <xsd:dateTime>      # required with accepted-by
     revoked-at: <xsd:dateTime>       # optional
+    tolerance: <measure> max|min <number> [<scope>]   # optional
 ---
 ```
 
@@ -149,6 +154,28 @@ decisions:
 acceptance whose scope is `"version"`. In this form the key *is* the identity — there is no ULID —
 so the decision id is synthesised as `dec:<namespace>/<key>` and two files claiming one key are
 reported as `DDGEN0001` rather than silently merged.
+
+### A tolerance on a decision
+
+`MeasuredRules.ToleranceIsOnADecision`. A decision may set a tolerance on a measure, on one line:
+
+```yaml
+    tolerance: seam.unused-members max 0.05 Consumer.
+```
+
+- the **measure** is its id, as the facts name it;
+- **`max`** or **`min`**, and a **number** between 0 and 1 written with a `.`;
+- the **scope** is an assembly name or a prefix of assembly names. Left out, the tolerance covers
+  every assembly.
+
+The tolerance belongs to the version, so changing it is a new version of the decision and needs
+its own acceptance. Only a tolerance on an accepted decision binds; where several accepted ones
+cover one measure and assembly, the tightest applies. A revoked decision sets none.
+
+The generator carries it on the decision's type, as `public const string Tolerance`, in the same
+one-line form. That is where the measured rules read it, and the type's `[Obsolete]` is how they
+know whether it is accepted. A line that is not in this form is `DDGEN0007`, an error: a tolerance
+dropped because it could not be read would leave the measure gated by nothing.
 
 ## Names
 
