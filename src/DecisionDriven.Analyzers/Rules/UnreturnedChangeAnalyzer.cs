@@ -45,11 +45,13 @@ public sealed class UnreturnedChangeAnalyzer : DiagnosticAnalyzer
                 return;
             }
 
-            start.RegisterSymbolStartAction(symbol => AnalyzeType(symbol, acts), SymbolKind.NamedType);
+            ActSettings settings = ActSettings.Read(start.Options.AnalyzerConfigOptionsProvider.GlobalOptions);
+
+            start.RegisterSymbolStartAction(symbol => AnalyzeType(symbol, acts, settings), SymbolKind.NamedType);
         });
     }
 
-    private static void AnalyzeType(SymbolStartAnalysisContext context, ActNamespaces acts)
+    private static void AnalyzeType(SymbolStartAnalysisContext context, ActNamespaces acts, ActSettings settings)
     {
         INamedTypeSymbol type = (INamedTypeSymbol)context.Symbol;
 
@@ -58,7 +60,7 @@ public sealed class UnreturnedChangeAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        ActBodies bodies = ActBodies.Collect(context, type);
+        ActBodies bodies = ActBodies.Collect(context, type, settings);
 
         context.RegisterSymbolEndAction(end =>
         {

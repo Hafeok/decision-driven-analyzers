@@ -39,8 +39,8 @@ none, and every rule below is silent in it.
 
 **One classification of writes** (`WritesAreClassifiedOnce`). A write is an assignment to instance
 state through `this` or through a parameter, a change to a held collection by DD0019's test, a call
-to a member the consumer names in `dd_writing_members`, or a call to a method of the same
-compilation already classified as writing. A call into another assembly that is not named is
+to a member the consumer names in the MSBuild list `ArchWritingMembers`, or a call to a private
+method of the same type already classified as writing. A call into another assembly that is not named is
 *unknown*. Unknown is never read as "does not write": a rule that treated it so would pass exactly
 the code it cannot see.
 

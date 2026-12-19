@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
+using Microsoft.CodeAnalysis.Text;
 
 namespace DecisionDriven.Analyzers.Rules;
 
@@ -28,18 +29,21 @@ internal sealed class ActBodies
     private readonly ConcurrentDictionary<IMethodSymbol, MethodFacts> facts =
         new ConcurrentDictionary<IMethodSymbol, MethodFacts>(SymbolEqualityComparer.Default);
 
-    private ActBodies(INamedTypeSymbol type)
+    private readonly ActSettings settings;
+
+    private ActBodies(INamedTypeSymbol type, ActSettings settings)
     {
         this.type = type;
+        this.settings = settings;
     }
 
     /// <summary>
     /// Starts reading the bodies of <paramref name="type"/>'s methods. Summaries are complete once
     /// the symbol-end action runs.
     /// </summary>
-    internal static ActBodies Collect(SymbolStartAnalysisContext context, INamedTypeSymbol type)
+    internal static ActBodies Collect(SymbolStartAnalysisContext context, INamedTypeSymbol type, ActSettings settings)
     {
-        ActBodies bodies = new ActBodies(type);
+        ActBodies bodies = new ActBodies(type, settings);
         context.RegisterOperationBlockAction(bodies.Read);
         return bodies;
     }
@@ -57,6 +61,8 @@ internal sealed class ActBodies
         }
 
         MethodFacts found = new MethodFacts();
+        List<IOperation> starts = new List<IOperation>();
+        List<IInvocationOperation> commits = new List<IInvocationOperation>();
 
         foreach (IOperation root in block.OperationBlocks)
         {
@@ -64,11 +70,11 @@ internal sealed class ActBodies
             {
                 block.CancellationToken.ThrowIfCancellationRequested();
 
-                if (ActWrites.Classify(operation) is { } write)
+                if (ActWrites.Classify(operation, settings.Writing) is { } write)
                 {
                     // A lambda's parameter is the lambda's, not the method's: what is written
                     // through it is whatever the lambda was handed.
-                    if (write.Root == ActWrites.Root.OwnState
+                    if (write.Root != ActWrites.Root.Parameter
                         || SymbolEqualityComparer.Default.Equals(write.Parameter?.ContainingSymbol, method))
                     {
                         found.Writes.Add(write);
@@ -80,11 +86,35 @@ internal sealed class ActBodies
                     found.Throws.Add(thrown);
                 }
 
+                if (operation is IInvocationOperation { TargetMethod: { } target } any)
+                {
+                    if (settings.TransactionStarts.Names(target))
+                    {
+                        starts.Add(any);
+                    }
+                    else if (target.Name is "Commit" or "CommitAsync" or "Complete")
+                    {
+                        commits.Add(any);
+                    }
+                }
+                else if (operation is IObjectCreationOperation { Constructor: { } constructor } && settings.TransactionStarts.Names(constructor))
+                {
+                    starts.Add(operation);
+                }
+
                 if (operation is IInvocationOperation { TargetMethod: { MethodKind: MethodKind.Ordinary, DeclaredAccessibility: Accessibility.Private } called } invocation
                     && SymbolEqualityComparer.Default.Equals(called.ContainingType, type))
                 {
                     found.Calls.Add(Call.From(invocation, called, method));
                 }
+            }
+        }
+
+        foreach (IOperation start in starts)
+        {
+            if (Scope.From(start, commits) is { } scope)
+            {
+                found.Scopes.Add(scope);
             }
         }
 
@@ -117,9 +147,24 @@ internal sealed class ActBodies
             {
                 summary.Own = Earlier(summary.Own, described);
             }
+            else if (write.Root == ActWrites.Root.Named)
+            {
+                summary.Named = Earlier(summary.Named, described);
+            }
             else if (write.Parameter is { } parameter)
             {
                 summary.Note(parameter.Ordinal, described);
+            }
+
+            if (write.Thing is { } thing)
+            {
+                summary.Things.Add(new Thing(
+                    thing,
+                    described,
+                    found.ScopeAt(described.Location),
+                    write.Store,
+                    write.Root,
+                    write.Parameter?.Ordinal ?? -1));
             }
         }
 
@@ -150,6 +195,38 @@ internal sealed class ActBodies
             foreach (Thrown thrown in callee.Throws.ToArray())
             {
                 summary.Throws.Add(new Thrown(thrown.Exception, call.Location, helper));
+            }
+
+            if (callee.Named is { } named)
+            {
+                summary.Named = Earlier(summary.Named, new Found(call.Location, named.Verb, helper));
+            }
+
+            Scope? around = found.ScopeAt(call.Location);
+
+            foreach (Thing thing in callee.Things.ToArray())
+            {
+                int ordinal = -1;
+
+                // What a private method writes is its caller's only where the caller can be said to
+                // hold it: its own instance, an argument it passed straight on, or a named store.
+                bool counts = thing.Root switch
+                {
+                    ActWrites.Root.Named => true,
+                    ActWrites.Root.OwnState => call.OnThis,
+                    _ => call.PassedOn(thing.Ordinal, out ordinal),
+                };
+
+                if (counts)
+                {
+                    summary.Things.Add(new Thing(
+                        thing.Type,
+                        new Found(call.Location, thing.Written.Verb, helper),
+                        thing.Scope ?? around,
+                        thing.Store,
+                        thing.Root,
+                        ordinal));
+                }
             }
         }
 
@@ -196,6 +273,116 @@ internal sealed class ActBodies
         internal string Helper { get; }
     }
 
+    /// <summary>
+    /// One transaction in a method body: from where it starts to its commit, or to the end of the
+    /// block or the <c>using</c> statement it was started in.
+    /// </summary>
+    /// <remarks>
+    /// <c>Acts.TransactionReachesOneStore</c>. A transaction is the scope: what is written inside it
+    /// succeeds or is reverted together, which is why it counts as one thing written
+    /// (<c>Acts.ActWritesOneThing</c>).
+    /// </remarks>
+    internal sealed class Scope
+    {
+        private Scope(TextSpan span, SyntaxTree tree, ITypeSymbol? store, Location start)
+        {
+            Span = span;
+            Tree = tree;
+            Store = store;
+            Start = start;
+        }
+
+        internal TextSpan Span { get; }
+
+        internal SyntaxTree Tree { get; }
+
+        /// <summary>
+        /// The type of what the transaction was started on, or null for an ambient transaction,
+        /// whose store is the first one written inside it.
+        /// </summary>
+        internal ITypeSymbol? Store { get; }
+
+        internal Location Start { get; }
+
+        internal bool Contains(Location location) =>
+            location.SourceTree == Tree && Span.Contains(location.SourceSpan.Start);
+
+        internal static Scope? From(IOperation start, List<IInvocationOperation> commits)
+        {
+            TextSpan? span = null;
+
+            for (IOperation? parent = start.Parent; parent is not null; parent = parent.Parent)
+            {
+                if (parent is IUsingOperation statement && statement.Resources.Syntax.Span.Contains(start.Syntax.Span))
+                {
+                    span = statement.Body.Syntax.Span;
+                    break;
+                }
+
+                if (parent is IBlockOperation block)
+                {
+                    span = TextSpan.FromBounds(start.Syntax.Span.End, block.Syntax.Span.End);
+                    break;
+                }
+            }
+
+            if (span is not { } whole)
+            {
+                return null;
+            }
+
+            int end = -1;
+
+            foreach (IInvocationOperation commit in commits)
+            {
+                if (commit.Syntax.SyntaxTree == start.Syntax.SyntaxTree && whole.Contains(commit.Syntax.Span.Start))
+                {
+                    end = System.Math.Max(end, commit.Syntax.Span.End);
+                }
+            }
+
+            ITypeSymbol? store = start is IInvocationOperation invocation
+                ? ActWrites.Held(invocation.Instance) ?? invocation.TargetMethod.ContainingType
+                : null;
+
+            return new Scope(
+                end < 0 ? whole : TextSpan.FromBounds(whole.Start, end),
+                start.Syntax.SyntaxTree,
+                store,
+                start.Syntax.GetLocation());
+        }
+    }
+
+    /// <summary>One thing a method writes (<c>Acts.ActWritesOneThing</c>).</summary>
+    internal readonly struct Thing
+    {
+        internal Thing(ITypeSymbol type, Found written, Scope? scope, ITypeSymbol? store, ActWrites.Root root, int ordinal)
+        {
+            Type = type;
+            Written = written;
+            Scope = scope;
+            Store = store;
+            Root = root;
+            Ordinal = ordinal;
+        }
+
+        /// <summary>The type of what was written.</summary>
+        internal ITypeSymbol Type { get; }
+
+        internal Found Written { get; }
+
+        /// <summary>The transaction the write is inside, or null.</summary>
+        internal Scope? Scope { get; }
+
+        /// <summary>For a named writing member, the type of what it was called on.</summary>
+        internal ITypeSymbol? Store { get; }
+
+        internal ActWrites.Root Root { get; }
+
+        /// <summary>The parameter written through, or -1.</summary>
+        internal int Ordinal { get; }
+    }
+
     /// <summary>One throw.</summary>
     internal readonly struct Thrown
     {
@@ -226,6 +413,12 @@ internal sealed class ActBodies
 
         internal List<Thrown> Throws { get; } = new List<Thrown>();
 
+        /// <summary>The first call to a member the consumer named as writing, or null.</summary>
+        internal Found? Named { get; set; }
+
+        /// <summary>Every write, as the thing it writes.</summary>
+        internal List<Thing> Things { get; } = new List<Thing>();
+
         internal void Note(int ordinal, Found found) =>
             Parameters[ordinal] = Parameters.TryGetValue(ordinal, out Found existing) ? Earlier(existing, found) : found;
     }
@@ -238,6 +431,24 @@ internal sealed class ActBodies
         internal List<IThrowOperation> Throws { get; } = new List<IThrowOperation>();
 
         internal List<Call> Calls { get; } = new List<Call>();
+
+        internal List<Scope> Scopes { get; } = new List<Scope>();
+
+        /// <summary>The innermost transaction around <paramref name="location"/>, or null.</summary>
+        internal Scope? ScopeAt(Location location)
+        {
+            Scope? innermost = null;
+
+            foreach (Scope scope in Scopes)
+            {
+                if (scope.Contains(location) && (innermost is null || scope.Span.Start > innermost.Span.Start))
+                {
+                    innermost = scope;
+                }
+            }
+
+            return innermost;
+        }
     }
 
     /// <summary>A call to a private method of the same type.</summary>
@@ -260,6 +471,22 @@ internal sealed class ActBodies
 
         /// <summary>The caller's parameters passed straight on, as (callee ordinal, caller ordinal).</summary>
         internal List<(int Callee, int Caller)> Passed { get; }
+
+        /// <summary>True when the callee's parameter <paramref name="callee"/> was one of the caller's, passed straight on.</summary>
+        internal bool PassedOn(int callee, out int caller)
+        {
+            foreach ((int target, int source) in Passed)
+            {
+                if (target == callee)
+                {
+                    caller = source;
+                    return true;
+                }
+            }
+
+            caller = -1;
+            return false;
+        }
 
         internal static Call From(IInvocationOperation invocation, IMethodSymbol called, IMethodSymbol caller)
         {

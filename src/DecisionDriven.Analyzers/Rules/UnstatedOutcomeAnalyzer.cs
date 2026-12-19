@@ -62,7 +62,9 @@ public sealed class UnstatedOutcomeAnalyzer : DiagnosticAnalyzer
 
             INamedTypeSymbol? argumentException = start.Compilation.GetTypeByMetadataName(ArgumentException);
 
-            start.RegisterSymbolStartAction(symbol => AnalyzeType(symbol, acts, results, argumentException), SymbolKind.NamedType);
+            ActSettings settings = ActSettings.Read(start.Options.AnalyzerConfigOptionsProvider.GlobalOptions);
+
+            start.RegisterSymbolStartAction(symbol => AnalyzeType(symbol, acts, results, settings, argumentException), SymbolKind.NamedType);
         });
     }
 
@@ -70,6 +72,7 @@ public sealed class UnstatedOutcomeAnalyzer : DiagnosticAnalyzer
         SymbolStartAnalysisContext context,
         ActNamespaces acts,
         ActResults results,
+        ActSettings settings,
         INamedTypeSymbol? argumentException)
     {
         INamedTypeSymbol type = (INamedTypeSymbol)context.Symbol;
@@ -79,7 +82,7 @@ public sealed class UnstatedOutcomeAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        ActBodies bodies = ActBodies.Collect(context, type);
+        ActBodies bodies = ActBodies.Collect(context, type, settings);
 
         context.RegisterSymbolEndAction(end =>
         {
@@ -134,6 +137,12 @@ public sealed class UnstatedOutcomeAnalyzer : DiagnosticAnalyzer
             {
                 return $"{written.Verb} through its parameter '{parameter.Name}'{written.Helper}";
             }
+        }
+
+        // A call to a member the consumer named as writing (ArchWritingMembers).
+        if (summary.Named is { } named)
+        {
+            return $"{named.Verb}{named.Helper}";
         }
 
         return null;

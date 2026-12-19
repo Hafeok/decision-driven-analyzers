@@ -263,6 +263,20 @@ internal static class Descriptors
             + "nothing about which part depends on which.");
 
     /// <summary>
+    /// <c>Acts.ActWritesOneThing</c>. Tier 2 (<c>RuleTiers.ThreeTiers</c>): what a member of
+    /// another assembly writes is known only where the consumer named it, so a count of things is
+    /// a heuristic however carefully the names are kept.
+    /// </summary>
+    internal static readonly DiagnosticDescriptor WriteSpread = Rule(
+        DiagnosticIds.WriteSpread,
+        "Act writes more than one thing",
+        "{0}. Decide: {1} | " + ExceptionPath + ". " + Guard,
+        "An act that writes two things changes for two reasons, and a failure between the two "
+            + "writes leaves one of them done. One act writes one thing, or the writes share a "
+            + "transaction that reverts them together.",
+        DiagnosticSeverity.Warning);
+
+    /// <summary>
     /// <c>Acts.ActStatesItsOutcome</c>. Tier 1: one return type, compared with the types the
     /// assembly declared.
     /// </summary>
@@ -317,7 +331,8 @@ internal static class Descriptors
         NamespaceFolder,
         NamespaceCycle,
         UnreturnedChange,
-        UnstatedOutcome);
+        UnstatedOutcome,
+        WriteSpread);
 
     /// <summary>
     /// One descriptor, at the severity its tier declares.

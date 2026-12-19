@@ -24,6 +24,8 @@
   -->
   <PropertyGroup>
     <_DecisionDrivenArchContractTypeAssemblies>$(ArchContractTypeAssemblies.Replace(';', ','))</_DecisionDrivenArchContractTypeAssemblies>
+    <_DecisionDrivenArchWritingMembers>$(ArchWritingMembers.Replace(';', ','))</_DecisionDrivenArchWritingMembers>
+    <_DecisionDrivenArchTransactionStarts>$(ArchTransactionStarts.Replace(';', ','))</_DecisionDrivenArchTransactionStarts>
   </PropertyGroup>
 
   <!--
