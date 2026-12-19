@@ -36,3 +36,4 @@ DD0023 | DecisionDriven | Error | Namespaces reference each other in a cycle, [d
 DD0024 | DecisionDriven | Error | Act changes something it does not return, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0024.md)
 DD0025 | DecisionDriven | Error | Act does not say how it ended, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0025.md)
 DD0026 | DecisionDriven | Warning | Act writes more than one thing, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0026.md)
+DD0027 | DecisionDriven | Warning | Cross-cutting concern carried inside an act, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0027.md)

@@ -3,7 +3,8 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace DecisionDriven.Analyzers.Rules;
 
 /// <summary>
-/// What a consumer named for the act rules: the members that write, and where a transaction starts.
+/// What a consumer named for the act rules: the members that write, where a transaction starts,
+/// and the types that are observability or tolerance.
 /// </summary>
 /// <remarks>
 /// <c>TwoPackages.ConfigurationViaMsBuildProperties</c>. Read once per compilation. Which members
@@ -27,10 +28,25 @@ internal sealed class ActSettings
         "System.Transactions.TransactionScope.new",
     };
 
-    private ActSettings(NamedMembers writing, NamedMembers transactionStarts)
+    /// <summary>
+    /// The types whose use is observability when the consumer named nothing
+    /// (<c>Acts.ConcernsStayOutOfDomainActs</c>).
+    /// </summary>
+    private static readonly string[] DefaultObservabilityTypes =
+    {
+        "Microsoft.Extensions.Logging.ILogger",
+        "System.Diagnostics.Activity",
+        "System.Diagnostics.ActivitySource",
+        "System.Diagnostics.Metrics.Meter",
+        "System.Diagnostics.Metrics.Instrument",
+    };
+
+    private ActSettings(NamedMembers writing, NamedMembers transactionStarts, NamedMembers observability, NamedMembers tolerance)
     {
         Writing = writing;
         TransactionStarts = transactionStarts;
+        Observability = observability;
+        Tolerance = tolerance;
     }
 
     /// <summary><c>ArchWritingMembers</c>: the members that write to a store or an integration.</summary>
@@ -39,8 +55,16 @@ internal sealed class ActSettings
     /// <summary><c>ArchTransactionStarts</c>, added to the defaults.</summary>
     internal NamedMembers TransactionStarts { get; }
 
+    /// <summary><c>ArchObservabilityTypes</c>, added to the defaults.</summary>
+    internal NamedMembers Observability { get; }
+
+    /// <summary><c>ArchToleranceTypes</c>: the types that retry, time out, break a circuit or fall back.</summary>
+    internal NamedMembers Tolerance { get; }
+
     internal static ActSettings Read(AnalyzerConfigOptions options) =>
         new ActSettings(
             NamedMembers.Read(options, "ArchWritingMembers"),
-            NamedMembers.Read(options, "ArchTransactionStarts", DefaultTransactionStarts));
+            NamedMembers.Read(options, "ArchTransactionStarts", DefaultTransactionStarts),
+            NamedMembers.Read(options, "ArchObservabilityTypes", DefaultObservabilityTypes),
+            NamedMembers.Read(options, "ArchToleranceTypes"));
 }

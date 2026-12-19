@@ -45,8 +45,8 @@
   </ItemGroup>
 
   <!--
-    What the act rules read about a project (DD0024 to DD0028). Both are MSBuild lists, separated
-    by ';' with ',' accepted too, and both reach the analyzers through a rewritten property for the
+    What the act rules read about a project (DD0024 to DD0028). All are MSBuild lists, separated
+    by ';' with ',' accepted too, and all reach the analyzers through a rewritten property for the
     reason given above.
 
       ArchWritingMembers      the members that write to a data store or an integration, each as
@@ -57,10 +57,17 @@
                               Namespace.Type.new for a constructor. Added to the defaults: Entity
                               Framework Core's Database.BeginTransaction, DbConnection.BeginTransaction
                               and their async forms, and new TransactionScope(...).
+      ArchObservabilityTypes  the types whose use is observability, each as Namespace.Type. Added
+                              to the defaults: ILogger, Activity, ActivitySource, Meter and its
+                              instruments.
+      ArchToleranceTypes      the types that retry, time out, break a circuit or fall back, in the
+                              same form. No default.
   -->
   <ItemGroup>
     <CompilerVisibleProperty Include="_DecisionDrivenArchWritingMembers" />
     <CompilerVisibleProperty Include="_DecisionDrivenArchTransactionStarts" />
+    <CompilerVisibleProperty Include="_DecisionDrivenArchObservabilityTypes" />
+    <CompilerVisibleProperty Include="_DecisionDrivenArchToleranceTypes" />
   </ItemGroup>
 
   <!--
