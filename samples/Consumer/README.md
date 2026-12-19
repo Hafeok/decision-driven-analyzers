@@ -50,6 +50,9 @@ Two violations are not source files, because of what they are about:
 - **DDGEN0001** is about ledger input, so it is `Sample.Layer0/Violations/DDGEN0001.md`, a set file
   with two decisions claiming one key, added to that project's `AdditionalFiles` under the define.
 
+`_Acts.cs` is not a violation either: it declares `Sample.Layer2.Violations.Orders` to hold acts, which
+is what makes the act rules run on the files in `Violations/Orders/`.
+
 `_Model.cs` is not a violation: it declares the `[DomainModel]` namespace the model-surface
 violations need, and `Model/Stores/_Stores.cs` is the sub-namespace that declaration leaves out.
 Nor is `_ContractTypeAssemblies.cs`: `Sample.Layer2` sets

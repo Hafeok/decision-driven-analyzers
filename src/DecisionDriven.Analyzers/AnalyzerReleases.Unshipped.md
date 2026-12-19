@@ -33,3 +33,4 @@ DD0019 | DecisionDriven | Error | Model type can be changed by its caller, [docu
 DD0020 | DecisionDriven | Error | Dynamically bound code in a layered project, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0020.md)
 DD0022 | DecisionDriven | Error | Namespace does not match the file's folder, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0022.md)
 DD0023 | DecisionDriven | Error | Namespaces reference each other in a cycle, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0023.md)
+DD0024 | DecisionDriven | Error | Act changes something it does not return, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0024.md)

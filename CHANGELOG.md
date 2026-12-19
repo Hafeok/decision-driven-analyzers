@@ -13,6 +13,15 @@ consumer that builds with warnings as errors, and are recorded as such.
 
 ### Added
 
+- **`DD0024`**, tier 1: an act returns what it changed. In a namespace declared with `[Acts]`, an
+  ordinary non-private method is reported for an `out` or `ref` parameter, for a write through a
+  parameter (an assignment, an increment, a `ref` argument or a call that changes a framework
+  collection reached from it), and for a write to its own instance when it returns `void`, `Task`
+  or `ValueTask`. A private method's writes are its caller's. A write to a local or to a value the
+  method created is not reported, and neither is `Dispose`. Silent in an assembly that declares no
+  acts, so it reports nothing on upgrade (`Acts.ActReturnsWhatItChanged`,
+  `Acts.WritesAreClassifiedOnce`;
+  [#145](https://github.com/Hafeok/decision-driven-analyzers/issues/145)).
 - **`[Acts]` and `[ActResult]`**, two generated assembly-level attributes.
   `[assembly: Acts("<namespace prefix>", typeof(<Set>.<Key>))]` declares a namespace whose
   non-private ordinary methods are acts, matched and scoped as `[DomainModel]` is, with
