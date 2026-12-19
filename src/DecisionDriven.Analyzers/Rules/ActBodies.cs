@@ -88,6 +88,11 @@ internal sealed class ActBodies
 
                 if (operation is IInvocationOperation { TargetMethod: { } target } any)
                 {
+                    if (Concern.From(any, target, settings) is { } concern)
+                    {
+                        found.Concerns.Add(concern);
+                    }
+
                     if (settings.TransactionStarts.Names(target))
                     {
                         starts.Add(any);
@@ -168,6 +173,8 @@ internal sealed class ActBodies
             }
         }
 
+        summary.Concerns.AddRange(found.Concerns);
+
         foreach (IThrowOperation thrown in found.Throws)
         {
             summary.Throws.Add(new Thrown(ThrownType(thrown), thrown.Syntax.GetLocation(), string.Empty));
@@ -195,6 +202,11 @@ internal sealed class ActBodies
             foreach (Thrown thrown in callee.Throws.ToArray())
             {
                 summary.Throws.Add(new Thrown(thrown.Exception, call.Location, helper));
+            }
+
+            foreach (Concern concern in callee.Concerns.ToArray())
+            {
+                summary.Concerns.Add(new Concern(concern.IsTolerance, new Found(call.Location, concern.Site.Verb, helper)));
             }
 
             if (callee.Named is { } named)
@@ -353,6 +365,82 @@ internal sealed class ActBodies
         }
     }
 
+    /// <summary>
+    /// One place a method carries a cross-cutting concern inline
+    /// (<c>Acts.ConcernsStayOutOfDomainActs</c>).
+    /// </summary>
+    internal readonly struct Concern
+    {
+        internal Concern(bool isTolerance, Found site)
+        {
+            IsTolerance = isTolerance;
+            Site = site;
+        }
+
+        /// <summary>True for tolerance for success; false for observability.</summary>
+        internal bool IsTolerance { get; }
+
+        /// <summary>Where, and what it does: "calls 'ILogger.LogInformation'".</summary>
+        internal Found Site { get; }
+
+        internal static Concern? From(IInvocationOperation call, IMethodSymbol target, ActSettings settings)
+        {
+            // logger.LogInformation(...) is an extension method: its receiver is its first argument.
+            IOperation? receiver = call.Instance is null && target.IsExtensionMethod && call.Arguments.Length > 0
+                ? call.Arguments[0].Value
+                : call.Instance;
+
+            while (receiver is IConversionOperation { IsImplicit: true } conversion)
+            {
+                receiver = conversion.Operand;
+            }
+
+            ITypeSymbol? on = receiver?.Type ?? target.ContainingType;
+
+            if (on is null)
+            {
+                return null;
+            }
+
+            bool tolerance = settings.Tolerance.NamesType(on);
+
+            if (!tolerance && !settings.Observability.NamesType(on))
+            {
+                // A retry: this call is a named writing member, inside a try with a catch, inside a loop.
+                return settings.Writing.Names(target) && Retried(call)
+                    ? new Concern(true, new Found(call.Syntax.GetLocation(), $"retries '{target.ContainingType?.Name}.{target.Name}' in a loop", string.Empty))
+                    : null;
+            }
+
+            return new Concern(tolerance, new Found(call.Syntax.GetLocation(), $"calls '{on.Name}.{target.Name}'", string.Empty));
+        }
+
+        /// <summary>True when <paramref name="call"/> is in the body of a try that has a catch, and that try is in a loop.</summary>
+        private static bool Retried(IOperation call)
+        {
+            bool caught = false;
+
+            for (IOperation? child = call, parent = call.Parent; parent is not null; child = parent, parent = parent.Parent)
+            {
+                if (parent is IAnonymousFunctionOperation or ILocalFunctionOperation)
+                {
+                    return false;
+                }
+
+                if (parent is ITryOperation { Catches.Length: > 0 } guarded && guarded.Body == child)
+                {
+                    caught = true;
+                }
+                else if (caught && parent is ILoopOperation)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>One thing a method writes (<c>Acts.ActWritesOneThing</c>).</summary>
     internal readonly struct Thing
     {
@@ -419,6 +507,9 @@ internal sealed class ActBodies
         /// <summary>Every write, as the thing it writes.</summary>
         internal List<Thing> Things { get; } = new List<Thing>();
 
+        /// <summary>Every place a cross-cutting concern is carried inline.</summary>
+        internal List<Concern> Concerns { get; } = new List<Concern>();
+
         internal void Note(int ordinal, Found found) =>
             Parameters[ordinal] = Parameters.TryGetValue(ordinal, out Found existing) ? Earlier(existing, found) : found;
     }
@@ -433,6 +524,8 @@ internal sealed class ActBodies
         internal List<Call> Calls { get; } = new List<Call>();
 
         internal List<Scope> Scopes { get; } = new List<Scope>();
+
+        internal List<Concern> Concerns { get; } = new List<Concern>();
 
         /// <summary>The innermost transaction around <paramref name="location"/>, or null.</summary>
         internal Scope? ScopeAt(Location location)

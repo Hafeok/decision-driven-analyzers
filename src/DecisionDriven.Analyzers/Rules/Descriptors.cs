@@ -263,6 +263,19 @@ internal static class Descriptors
             + "nothing about which part depends on which.");
 
     /// <summary>
+    /// <c>Acts.ConcernsStayOutOfDomainActs</c>. Tier 2 (<c>RuleTiers.ThreeTiers</c>): which types
+    /// are observability and which are tolerance is a list of names.
+    /// </summary>
+    internal static readonly DiagnosticDescriptor InlineConcern = Rule(
+        DiagnosticIds.InlineConcern,
+        "Cross-cutting concern carried inside an act",
+        "{0}. Decide: {1} | " + ExceptionPath + ". " + Guard,
+        "Observability and tolerance for success are concerns around an act. Written inside it "
+            + "they are written again in the next act, differently, and the act changes whenever "
+            + "either of them does.",
+        DiagnosticSeverity.Warning);
+
+    /// <summary>
     /// <c>Acts.ActWritesOneThing</c>. Tier 2 (<c>RuleTiers.ThreeTiers</c>): what a member of
     /// another assembly writes is known only where the consumer named it, so a count of things is
     /// a heuristic however carefully the names are kept.
@@ -332,7 +345,8 @@ internal static class Descriptors
         NamespaceCycle,
         UnreturnedChange,
         UnstatedOutcome,
-        WriteSpread);
+        WriteSpread,
+        InlineConcern);
 
     /// <summary>
     /// One descriptor, at the severity its tier declares.

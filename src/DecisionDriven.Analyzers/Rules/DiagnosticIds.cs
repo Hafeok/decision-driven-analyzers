@@ -87,6 +87,9 @@ internal static class DiagnosticIds
     /// <summary>An act, or a type's acts together, writing more than one thing.</summary>
     internal const string WriteSpread = "DD0026";
 
+    /// <summary>An act that writes a thing and carries observability or tolerance inline.</summary>
+    internal const string InlineConcern = "DD0027";
+
     /// <summary>
     /// Every id family this package ships, longest first.
     /// </summary>

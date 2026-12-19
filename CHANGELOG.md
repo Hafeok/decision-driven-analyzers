@@ -13,6 +13,16 @@ consumer that builds with warnings as errors, and are recorded as such.
 
 ### Added
 
+- **`DD0027`**, tier 2: concerns stay out of domain acts. An act that writes a thing and also
+  carries observability or tolerance for success inline is reported once per category, at the
+  first site. Observability is a call on a type named in `ArchObservabilityTypes`, added to
+  defaults for `ILogger`, `Activity`, `ActivitySource`, `Meter` and its instruments. Tolerance is a
+  call on a type named in `ArchToleranceTypes`, or a retry loop around a member named in
+  `ArchWritingMembers`. A type that takes an interface it implements in its constructor wraps an
+  act: it is where a concern belongs, and it is reported instead when it writes a thing. A read
+  that logs, validation, and a catch that returns the failure as the act's outcome are not
+  reported (`Acts.ConcernsStayOutOfDomainActs`, `Acts.ValidationIsTheActsRefusal`;
+  [#151](https://github.com/Hafeok/decision-driven-analyzers/issues/151)).
 - **`DD0026`**, tier 2: an act writes one thing. A thing is the type of the value whose field or
   property is written, or of the first argument to a member named in `ArchWritingMembers`. An act
   that writes two is reported at the first write of the second, with every thing it writes named;
