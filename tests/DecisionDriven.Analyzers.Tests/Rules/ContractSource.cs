@@ -38,6 +38,33 @@ namespace DecisionDriven
         public bool IncludeSubNamespaces { get; set; } = true;
     }
 
+    [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true)]
+    internal sealed class ActsAttribute : global::System.Attribute
+    {
+        public ActsAttribute(string namespacePrefix, global::System.Type decision)
+        {
+            NamespacePrefix = namespacePrefix;
+            Decision = decision;
+        }
+
+        public string NamespacePrefix { get; }
+        public global::System.Type Decision { get; }
+        public bool IncludeSubNamespaces { get; set; } = true;
+    }
+
+    [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true)]
+    internal sealed class ActResultAttribute : global::System.Attribute
+    {
+        public ActResultAttribute(global::System.Type result, global::System.Type decision)
+        {
+            Result = result;
+            Decision = decision;
+        }
+
+        public global::System.Type Result { get; }
+        public global::System.Type Decision { get; }
+    }
+
     [global::System.AttributeUsage(
         global::System.AttributeTargets.Method | global::System.AttributeTargets.Constructor
             | global::System.AttributeTargets.Property

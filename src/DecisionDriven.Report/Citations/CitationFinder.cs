@@ -104,7 +104,8 @@ internal static class CitationFinder
     /// <summary>Adds the citation <paramref name="handle"/> makes, if it is a citing marker.</summary>
     /// <remarks>
     /// <paramref name="symbol"/> is null for an assembly-level attribute, which only
-    /// <c>[DomainModel]</c> is, and whose symbol is the namespace it names. The source file is a
+    /// <c>[DomainModel]</c>, <c>[Acts]</c> and <c>[ActResult]</c> are; the symbol of the first two is
+    /// the namespace they name, and of the third the result type. The source file is a
     /// function so that the PDB is only read for attributes that turn out to be citations.
     /// </remarks>
     private static void Add(
@@ -122,9 +123,11 @@ internal static class CitationFinder
             return;
         }
 
-        // [DomainModel(prefix, decision)] takes the decision second; the other three take it first.
-        bool domainModel = decoded.Name == Attributes.DomainModel;
-        int position = domainModel ? 1 : 0;
+        // [DomainModel(prefix, decision)], [Acts(prefix, decision)] and [ActResult(result, decision)]
+        // take the decision second; the other three take it first.
+        bool namesNamespace = decoded.Name is Attributes.DomainModel or Attributes.Acts;
+        bool namesResult = decoded.Name == Attributes.ActResult;
+        int position = namesNamespace || namesResult ? 1 : 0;
 
         if (decoded.Value.FixedArguments.Length <= position
             || decoded.Value.FixedArguments[position].Value is not string typeName)
@@ -132,7 +135,7 @@ internal static class CitationFinder
             return;
         }
 
-        if (domainModel)
+        if (namesNamespace)
         {
             if (decoded.Value.FixedArguments[0].Value is not string prefix)
             {
@@ -140,6 +143,20 @@ internal static class CitationFinder
             }
 
             symbol = DocumentationIds.Namespace(prefix);
+        }
+
+        if (namesResult)
+        {
+            // Acts.ActResultIsDeclared: the citation is about the result type it names. The
+            // argument is the type's serialized name, assembly-qualified when the type is declared
+            // elsewhere, and a nested type is written with '+' where a documentation id has '.'.
+            if (decoded.Value.FixedArguments[0].Value is not string result)
+            {
+                return;
+            }
+
+            int qualifier = result.IndexOf(',');
+            symbol = "T:" + (qualifier < 0 ? result : result.Substring(0, qualifier)).Trim().Replace('+', '.');
         }
 
         if (symbol is null || Decision(reader, types, typeName) is not ({ } id, { } ns, { } key))

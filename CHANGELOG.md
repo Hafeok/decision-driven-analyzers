@@ -11,6 +11,18 @@ consumer that builds with warnings as errors, and are recorded as such.
 
 ## [Unreleased]
 
+### Added
+
+- **`[Acts]` and `[ActResult]`**, two generated assembly-level attributes.
+  `[assembly: Acts("<namespace prefix>", typeof(<Set>.<Key>))]` declares a namespace whose
+  non-private ordinary methods are acts, matched and scoped as `[DomainModel]` is, with
+  `IncludeSubNamespaces`. `[assembly: ActResult(typeof(<type>), typeof(<Set>.<Key>))]` declares a
+  type whose value says how an act ended; an open generic is named once. **`DD0007`** checks both:
+  the decision argument, that an `[Acts]` prefix is a namespace of the assembly, and that an
+  `[ActResult]` names a class, struct, record or interface. The report's citation projection lists
+  both. No rule reads them yet (`Acts.ActsAreDeclared`, `Acts.ActResultIsDeclared`;
+  [#143](https://github.com/Hafeok/decision-driven-analyzers/issues/143)).
+
 ## [0.1.0-preview.12] - 2026-10-28
 
 Namespaces as structure. Two new tier-1 rules check that whatever namespace structure a project has

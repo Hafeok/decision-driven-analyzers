@@ -21,6 +21,8 @@ internal static class Markers
     internal const string DomainModel = "DomainModelAttribute";
     internal const string DesignDecision = "DesignDecisionAttribute";
     internal const string Memoized = "MemoizedAttribute";
+    internal const string Acts = "ActsAttribute";
+    internal const string ActResult = "ActResultAttribute";
 
     /// <summary>True when <paramref name="symbol"/> carries the named marker.</summary>
     internal static bool Has(ISymbol symbol, string attributeName)

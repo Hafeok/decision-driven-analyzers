@@ -213,6 +213,78 @@ public sealed class DecisionCitationTests
     }
 
     [Fact]
+    public void An_acts_prefix_this_assembly_declares_is_not_reported()
+    {
+        // Acts.ActsAreDeclared: matched and scoped exactly as DomainModel is.
+        Assert.Empty(Run(
+            "[assembly: global::DecisionDriven.Acts(\"Consumer.Orders\", typeof(" + Cited + "))]"
+            + " namespace Consumer.Orders { public sealed class PlaceOrder { } }"));
+    }
+
+    [Fact]
+    public void An_acts_prefix_this_assembly_does_not_declare_is_reported()
+    {
+        Diagnostic diagnostic = Assert.Single(Run(
+            "[assembly: global::DecisionDriven.Acts(\"System.Collections\", typeof(" + Cited + "))]"
+            + " namespace Consumer { public sealed class PlaceOrder { } }"));
+
+        Assert.Equal("DD0007", diagnostic.Id);
+        Assert.Contains(
+            "[Acts] declares 'System.Collections' to hold acts, and 'Consumer' has no such namespace",
+            diagnostic.GetMessage(),
+            System.StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_acts_declaration_citing_something_that_is_not_a_decision_is_reported()
+    {
+        Diagnostic diagnostic = Assert.Single(Run(
+            "[assembly: global::DecisionDriven.Acts(\"Consumer.Orders\", typeof(string))]"
+            + " namespace Consumer.Orders { public sealed class PlaceOrder { } }"));
+
+        Assert.Contains("[Acts] cites 'string', which is not a decision type", diagnostic.GetMessage(), System.StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("global::Consumer.Outcome")]
+    [InlineData("global::Consumer.Outcome<>")]
+    [InlineData("global::Consumer.IOutcome")]
+    public void An_act_result_naming_a_returnable_type_is_not_reported(string result)
+    {
+        // Acts.ActResultIsDeclared: an open generic is named once and covers its constructions.
+        Assert.Empty(Run(
+            "[assembly: global::DecisionDriven.ActResult(typeof(" + result + "), typeof(" + Cited + "))]"
+            + " namespace Consumer { public sealed class Outcome { } public sealed class Outcome<T> { } public interface IOutcome { } }"));
+    }
+
+    [Theory]
+    [InlineData("void", "'void'")]
+    [InlineData("int[]", "'int[]'")]
+    [InlineData("int", "'int'")]
+    public void An_act_result_naming_a_type_that_states_no_outcome_is_reported(string result, string named)
+    {
+        Diagnostic diagnostic = Assert.Single(Run(
+            "[assembly: global::DecisionDriven.ActResult(typeof(" + result + "), typeof(" + Cited + "))]"
+            + " namespace Consumer { public sealed class Outcome { } }"));
+
+        Assert.Equal("DD0007", diagnostic.Id);
+        Assert.Contains(
+            "[ActResult] names " + named + ", which cannot say how an act ended",
+            diagnostic.GetMessage(),
+            System.StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_act_result_citing_something_that_is_not_a_decision_is_reported_once()
+    {
+        Diagnostic diagnostic = Assert.Single(Run(
+            "[assembly: global::DecisionDriven.ActResult(typeof(int), typeof(string))]"
+            + " namespace Consumer { public sealed class Outcome { } }"));
+
+        Assert.Contains("[ActResult] cites 'string', which is not a decision type", diagnostic.GetMessage(), System.StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void One_wrong_attribute_is_reported_once()
     {
         // The citation and the missing Role are both wrong here. Fixing the citation is what brings

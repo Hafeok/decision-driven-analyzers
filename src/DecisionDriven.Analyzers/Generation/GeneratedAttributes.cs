@@ -91,6 +91,47 @@ namespace DecisionDriven
         public bool IncludeSubNamespaces { get; set; } = true;
     }
 
+    /// <summary>Declares a namespace prefix of this assembly to hold acts.</summary>
+    [global::Microsoft.CodeAnalysis.Embedded]
+    [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true)]
+    internal sealed class ActsAttribute : global::System.Attribute
+    {
+        public ActsAttribute(string namespacePrefix, global::System.Type decision)
+        {
+            NamespacePrefix = namespacePrefix;
+            Decision = decision;
+        }
+
+        public string NamespacePrefix { get; }
+
+        public global::System.Type Decision { get; }
+
+        /// <summary>
+        /// True, the default: the prefix's own namespace and every namespace under it hold acts.
+        /// False: only the namespace named.
+        /// </summary>
+        public bool IncludeSubNamespaces { get; set; } = true;
+    }
+
+    /// <summary>
+    /// Declares a type whose value says how an act ended: succeeded, refused or failed. An open
+    /// generic is named once, as typeof(Result&lt;&gt;), and covers its constructions.
+    /// </summary>
+    [global::Microsoft.CodeAnalysis.Embedded]
+    [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true)]
+    internal sealed class ActResultAttribute : global::System.Attribute
+    {
+        public ActResultAttribute(global::System.Type result, global::System.Type decision)
+        {
+            Result = result;
+            Decision = decision;
+        }
+
+        public global::System.Type Result { get; }
+
+        public global::System.Type Decision { get; }
+    }
+
     /// <summary>Marks code whose cost is measured, citing the decision that says so.</summary>
     [global::Microsoft.CodeAnalysis.Embedded]
     [global::System.AttributeUsage(
