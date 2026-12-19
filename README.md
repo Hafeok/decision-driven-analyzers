@@ -185,6 +185,9 @@ The N-Triples path is implemented and has no producer yet: a file tagged
 | [DD0026](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0026.md) | 2 | An act writes one thing; writes inside one transaction count as one; a type whose acts write different things is reported once | unreleased |
 | [DD0027](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0027.md) | 2 | An act that writes a thing does not carry observability or tolerance inline; a type that wraps an act is where they belong | unreleased |
 | [DD0028](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0028.md) | 2 | A transaction reaches one store: a write to anything else inside it cannot be reverted with it | unreleased |
+| [DD0029](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0029.md) | measured | A site a measure counts, at the severity the governing tolerance gives it | unreleased |
+| [DD0030](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0030.md) | measured | An assembly whose measure is outside the tolerance an accepted decision set | unreleased |
+| [DD0031](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0031.md) | measured | An accepted tolerance on a measure the build has no current facts for | unreleased |
 | [DDBUILD0001](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DDBUILD0001.md) | 1 | The Roslyn pin matches the floor the analyzers declare | shipped |
 | [DDBUILD0002](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DDBUILD0002.md) | 1 | The package carries its code-fixes assembly | shipped |
 | [DDGEN0001-0007](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/ledger-input.md) | — | The decision input is well formed | shipped |
@@ -221,7 +224,7 @@ all unaccepted (see [Status](#status)).
 | [`immutable-model`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/decisions/immutable-model.md) | An immutable domain model, with builders as the escape hatch (DD0019) |
 | [`whole-graph-report`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/decisions/whole-graph-report.md) | What `DecisionDriven.Report` computes, and that none of it gates |
 | [`acts`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/decisions/acts.md) | An act writes one thing and returns it; concerns and transactions around it (DD0024 to DD0028) |
-| [`measured-rules`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/decisions/measured-rules.md) | Severity from an accepted tolerance, and whole-graph facts through the compiler (proposed, no analyzer yet) |
+| [`measured-rules`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/decisions/measured-rules.md) | Severity from an accepted tolerance, and whole-graph facts through the compiler (DD0029 to DD0031) |
 | [`release-process`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/decisions/release-process.md) | A published package is the tested package, and a tag publishes only through the checks |
 
 Whole-graph metrics — instability, abstractness, contract divergence, LCOM4 — are not rules. They

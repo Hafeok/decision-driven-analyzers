@@ -95,6 +95,12 @@
   -->
   <ItemGroup>
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="DdLedger" />
+
+    <!--
+      DdFacts marks a facts file: what a host computed about the whole solution, for the measured
+      rules to report (MeasuredRules.FactsArriveAsAnAdditionalFile). See docs/rules/facts-input.md.
+    -->
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="DdFacts" />
   </ItemGroup>
 
 </Project>

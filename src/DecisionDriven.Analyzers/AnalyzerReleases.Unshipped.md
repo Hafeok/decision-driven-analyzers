@@ -39,3 +39,6 @@ DD0025 | DecisionDriven | Error | Act does not say how it ended, [documentation]
 DD0026 | DecisionDriven | Warning | Act writes more than one thing, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0026.md)
 DD0027 | DecisionDriven | Warning | Cross-cutting concern carried inside an act, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0027.md)
 DD0028 | DecisionDriven | Warning | Write inside a transaction that cannot revert it, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0028.md)
+DD0029 | DecisionDriven | Warning | Site counted by a measure under a tolerance, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0029.md)
+DD0030 | DecisionDriven | Error | Measure outside the tolerance a decision set, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0030.md)
+DD0031 | DecisionDriven | Error | No current facts for a measure under an accepted tolerance, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0031.md)
