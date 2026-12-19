@@ -121,6 +121,16 @@ public sealed class UnstatedOutcomeTests
     }
 
     [Fact]
+    public void A_private_method_that_calls_itself_is_followed_once()
+    {
+        Diagnostic diagnostic = Assert.Single(Run(
+            "public sealed class PlaceOrder { public int Handle() { Step(3); return 1; } "
+            + "private void Step(int left) { if (left > 0) { Step(left - 1); } else { throw new System.InvalidOperationException(); } } }"));
+
+        Assert.Contains("throws 'InvalidOperationException', in 'Step'", diagnostic.GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_read_is_not_reported()
     {
         Assert.Empty(Run(

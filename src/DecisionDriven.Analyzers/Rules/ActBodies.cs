@@ -146,7 +146,8 @@ internal sealed class ActBodies
                 }
             }
 
-            foreach (Thrown thrown in callee.Throws)
+            // A copy: a method that calls itself is its own callee, and is being added to.
+            foreach (Thrown thrown in callee.Throws.ToArray())
             {
                 summary.Throws.Add(new Thrown(thrown.Exception, call.Location, helper));
             }
