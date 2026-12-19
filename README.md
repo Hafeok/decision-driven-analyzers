@@ -237,6 +237,15 @@ dotnet tool install --global DecisionDriven.Report --prerelease
 decisiondriven-report --assembly <bin-dir> --since origin/main
 ```
 
+The same tool writes the facts the measured rules read, DD0029 to DD0031. That is how a
+whole-graph measure reaches the compiler, and it gates only where an accepted decision sets a
+tolerance on it. See
+[`docs/rules/facts-input.md`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/facts-input.md).
+
+```
+decisiondriven-report facts --assembly <bin-dir> --out artifacts/decision-driven.ddfacts
+```
+
 ## Diagnostics
 
 Every message has the same shape:

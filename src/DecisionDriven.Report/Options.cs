@@ -19,6 +19,7 @@ internal sealed class Options
         "usage: decisiondriven-report --assembly <file-or-directory> [--assembly ...] [--repo <dir>] "
         + "[--ledger <dir>] [--since <ref>] [--out <dir>]\n"
         + "       decisiondriven-report --version\n"
+        + "       decisiondriven-report facts --help\n"
         + "\n"
         + "  --assembly  a built assembly, or a directory whose *.dll are read; repeat for more\n"
         + "  --repo      the repository root, for git history (default: the current directory)\n"

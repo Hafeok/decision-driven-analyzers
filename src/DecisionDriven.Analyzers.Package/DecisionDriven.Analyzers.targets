@@ -48,10 +48,12 @@
 
   <!--
     The facts a host computed for this project (MeasuredRules.FactsArriveAsAnAdditionalFile). The
-    default is decision-driven.ddfacts in the project's intermediate directory, which is where the
-    facts host writes it: beside the other files a build keeps per project and outside source
-    control. A file that is not there adds nothing; whether that matters is DD0031's to say, and
-    it says so only where an accepted tolerance needed the facts.
+    default is decision-driven.ddfacts in the project's intermediate directory: beside the other
+    files a build keeps per project and outside source control. `decisiondriven-report facts`
+    writes one file for every assembly it read, so a solution sets DdFactsFile once, in its
+    Directory.Build.props, to the path it gives that command as its out. A file that is not there adds
+    nothing; whether that matters is DD0031's to say, and it says so only where an accepted
+    tolerance needed the facts.
   -->
   <PropertyGroup>
     <DdFactsFile Condition="'$(DdFactsFile)' == ''">$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'decision-driven.ddfacts'))</DdFactsFile>

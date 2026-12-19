@@ -25,6 +25,17 @@
           Condition="'$(DdAnalyzersFromPackage)' != 'true'" />
 
   <!--
+    The measured rule's sample (MeasuredRules.FactsArriveAsAnAdditionalFile). A measured rule
+    reports only where a decision sets a tolerance on its measure, and the repository's own
+    ledger sets none, so the violating build reads one more decision set: measures/, which
+    holds a tolerance on seam.unused-members for the Sample assemblies. check-violations.sh
+    supplies the other half, the facts, through DdFactsFile. The conforming build gets neither.
+  -->
+  <ItemGroup Condition="'$(DD_SAMPLE_VIOLATIONS)' == 'true'">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)measures/*.md" DdLedger="decision-set" />
+  </ItemGroup>
+
+  <!--
     Package mode.
 
     Exactly what the README tells a consumer to write, PrivateAssets and IncludeAssets included. Nothing from the

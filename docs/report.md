@@ -116,6 +116,15 @@ tip, decisions newly cited since `--since`, and citations that could not be date
 the projection makes about the ledger format are in
 [`docs/rules/ledger-input.md`](rules/ledger-input.md#what-the-report-writes-back).
 
+## Facts for the measured rules
+
+`decisiondriven-report facts` writes what the measured rules read: values the compiler then reports
+at the symbols they are about, with a severity that comes from a decision's tolerance
+(`MeasuredRules.FactsComeFromBuiltAssemblies`). Nothing above this section gates. A measure in the
+facts gates exactly where an accepted decision says it does, which is the threshold decision
+`WholeGraphReport.NothingGatesUntilBaselineDecision` asks for. The command, its options and the
+measures it writes are in [`docs/rules/facts-input.md`](rules/facts-input.md).
+
 ## In CI
 
 The samples job installs the tool from the run's own nupkg — the same bytes that would be

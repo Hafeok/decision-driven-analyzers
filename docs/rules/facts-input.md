@@ -7,7 +7,7 @@ none of it, do no I/O of their own and start no process.
 
 This page is the reader contract, as `ledger-input.md` is for the ledger. The reader and the
 writer are one file, `src/DecisionDriven.Analyzers/Facts/FactsFile.cs`, compiled into both the
-analyzers and the facts host.
+analyzers and the command that writes facts, `decisiondriven-report facts`.
 
 ## How a facts file reaches the analyzers
 
@@ -18,7 +18,51 @@ As an `AdditionalFile` with `DdFacts` metadata. The package passes one by itself
 | `DdFactsFile` | `decision-driven.ddfacts` in the project's intermediate directory (`obj/`) | The facts file for this project. A file that is not there adds nothing. |
 
 A consumer may pass more with `<AdditionalFiles Include="..." DdFacts="facts" />`. Several files
-are read as one.
+are read as one. A file may hold the facts of many assemblies; a compilation reads the records that
+name its own assembly.
+
+## Writing a facts file
+
+`MeasuredRules.FactsComeFromBuiltAssemblies`. The report tool writes one, from built assemblies and
+their portable PDBs. It builds nothing, restores nothing and runs nothing.
+
+```
+decisiondriven-report facts --assembly <file-or-directory>... [--repo <dir>] [--out <file>]
+                            [--baseline <facts-file>] [--watch]
+```
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `--assembly` | none, and at least one is needed | A built assembly, or a directory whose `*.dll` are read. |
+| `--repo` | the current directory | The repository root. A deterministic build writes `/_/` in place of it in the PDB, and the root is put back so that the paths are the ones the compiler is given. |
+| `--out` | `artifacts/decision-driven.ddfacts` | The facts file, one for all the assemblies read. It is left alone when nothing in it changed. |
+| `--baseline` | none | An earlier facts file. A site in it is `base`, any other is `new`. With none, every site is `new` and the file has no `baseline` record. |
+| `--watch` | off | Keep running, and write the facts again whenever an assembly changes. |
+
+Point every project at the one file, in `Directory.Build.props`:
+
+```xml
+<PropertyGroup>
+  <DdFactsFile>$(MSBuildThisFileDirectory)artifacts/decision-driven.ddfacts</DdFactsFile>
+</PropertyGroup>
+```
+
+The exit code says whether the facts were written, never what they are: 0 written, 1 inputs that
+could not be read, 2 a command line that could not be understood.
+
+Facts are one build behind by construction: they describe the assemblies that were read, and the
+`source` records are how a compilation knows which of them still hold. The order that keeps them
+current is build, then `facts`, then the build whose diagnostics are read. Under `--watch` the
+second step happens by itself.
+
+### Measures written
+
+| Measure | Opportunity | Site | Unknown |
+| --- | --- | --- | --- |
+| `seam.unused-members` | A member of an interface written in an assembly that was read. A property, an event, or a method name: an overload set is one member. | A member no method body in the assemblies read calls. An implementation is not a call. | The members of an interface with no call to any of its members among the assemblies read: its callers were not read. |
+
+`MeasuredRules.UnusedInterfaceMembersAreMeasured`. A tolerance on it looks like
+`tolerance: seam.unused-members max 0.1 MyCompany.`.
 
 ## Format: `ddfacts 1`
 

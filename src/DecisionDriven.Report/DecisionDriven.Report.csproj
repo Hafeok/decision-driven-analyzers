@@ -57,6 +57,15 @@
   </ItemGroup>
 
   <!--
+    The facts format, linked for the same reason: MeasuredRules.FactsArriveAsAnAdditionalFile has
+    one format, and the analyzers that read it and the facts command that writes it share the one
+    file that defines it. It depends on nothing but the BCL.
+  -->
+  <ItemGroup>
+    <Compile Include="../DecisionDriven.Analyzers/Facts/FactsFile.cs" Link="Facts/FactsFile.cs" />
+  </ItemGroup>
+
+  <!--
     The SDK's trimming, AOT and single-file analyzers, from
     BuildTimeDependencies.OffTheShelfBeforeOwnRule. They cost nothing here and they are
     the reason this project will not quietly grow a reflection dependency.
