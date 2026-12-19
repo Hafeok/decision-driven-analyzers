@@ -93,6 +93,15 @@ internal static class DiagnosticIds
     /// <summary>A write inside a transaction to anything but the transaction's own store.</summary>
     internal const string TransactionReach = "DD0028";
 
+    /// <summary>A site a measure counts, in an assembly a tolerance covers.</summary>
+    internal const string MeasuredSite = "DD0029";
+
+    /// <summary>An assembly whose measure is outside an accepted tolerance.</summary>
+    internal const string MeasureOutsideTolerance = "DD0030";
+
+    /// <summary>An accepted tolerance on a measure the build has no current facts for.</summary>
+    internal const string FactsMissing = "DD0031";
+
     /// <summary>
     /// Every id family this package ships, longest first.
     /// </summary>

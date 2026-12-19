@@ -263,6 +263,42 @@ internal static class Descriptors
             + "nothing about which part depends on which.");
 
     /// <summary>
+    /// <c>MeasuredRules.SeverityComesFromTheTolerance</c>. A measured rule's site. The default
+    /// severity is never used as it stands: each site is reported at the severity the governing
+    /// tolerance gives it, and with no tolerance it is not reported.
+    /// </summary>
+    internal static readonly DiagnosticDescriptor MeasuredSite = Rule(
+        DiagnosticIds.MeasuredSite,
+        "Site counted by a measure under a tolerance",
+        "{0}. {1}. Decide: {2} | " + ExceptionPath + ". " + Guard,
+        "A host measured the solution and found this site. A decision set a tolerance on the "
+            + "measure, and the severity here is what that tolerance makes of it.",
+        DiagnosticSeverity.Warning);
+
+    /// <summary>
+    /// <c>MeasuredRules.SeverityComesFromTheTolerance</c>: the assembly, once, when its value is
+    /// outside an accepted tolerance. This is the threshold decision
+    /// <c>RuleTiers.Tier3NeverGatesWithoutBaseline</c> asks for.
+    /// </summary>
+    internal static readonly DiagnosticDescriptor MeasureOutsideTolerance = AtCompilationEnd(
+        DiagnosticIds.MeasureOutsideTolerance,
+        "Measure outside the tolerance a decision set",
+        "{0}. Decide: {1} | change the tolerance in a new version of the decision, accepted by whoever accepts decisions. " + Guard,
+        "An accepted decision says how much of this measure is acceptable in this assembly, and "
+            + "the assembly has more.");
+
+    /// <summary>
+    /// <c>MeasuredRules.MissingFactsAreSaid</c>. A level that was not checked is never passed
+    /// silently.
+    /// </summary>
+    internal static readonly DiagnosticDescriptor FactsMissing = AtCompilationEnd(
+        DiagnosticIds.FactsMissing,
+        "No current facts for a measure under an accepted tolerance",
+        "{0}. Decide: {1} | remove the tolerance in a new version of the decision if the measure is no longer gated. " + Guard,
+        "An accepted tolerance gates a measure this build cannot compute for itself. Without "
+            + "current facts the gate was not checked, and a build that passes would say it was.");
+
+    /// <summary>
     /// <c>Acts.TransactionReachesOneStore</c>. Tier 2 (<c>RuleTiers.ThreeTiers</c>): a store is
     /// told apart by the type of what a call was made on, which two handles on one database defeat.
     /// </summary>
@@ -360,7 +396,10 @@ internal static class Descriptors
         UnstatedOutcome,
         WriteSpread,
         InlineConcern,
-        TransactionReach);
+        TransactionReach,
+        MeasuredSite,
+        MeasureOutsideTolerance,
+        FactsMissing);
 
     /// <summary>
     /// One descriptor, at the severity its tier declares.
@@ -385,4 +424,20 @@ internal static class Descriptors
             isEnabledByDefault: true,
             description: description,
             helpLinkUri: HelpLink + id + ".md");
+
+    /// <summary>
+    /// A descriptor for a finding about the whole compilation, which is only known once all of it
+    /// has been read. An error: it is the gate.
+    /// </summary>
+    private static DiagnosticDescriptor AtCompilationEnd(string id, string title, string messageFormat, string description) =>
+        new DiagnosticDescriptor(
+            id: id,
+            title: title,
+            messageFormat: messageFormat,
+            category: Category,
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true,
+            description: description,
+            helpLinkUri: HelpLink + id + ".md",
+            customTags: WellKnownDiagnosticTags.CompilationEnd);
 }

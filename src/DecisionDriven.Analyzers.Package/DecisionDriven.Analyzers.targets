@@ -47,6 +47,21 @@
   </ItemGroup>
 
   <!--
+    The facts a host computed for this project (MeasuredRules.FactsArriveAsAnAdditionalFile). The
+    default is decision-driven.ddfacts in the project's intermediate directory, which is where the
+    facts host writes it: beside the other files a build keeps per project and outside source
+    control. A file that is not there adds nothing; whether that matters is DD0031's to say, and
+    it says so only where an accepted tolerance needed the facts.
+  -->
+  <PropertyGroup>
+    <DdFactsFile Condition="'$(DdFactsFile)' == ''">$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'decision-driven.ddfacts'))</DdFactsFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(DdFactsFile)')">
+    <AdditionalFiles Include="$(DdFactsFile)" DdFacts="facts" />
+  </ItemGroup>
+
+  <!--
     A ledger that is not one flat directory needs no support from here: a consumer adds
     AdditionalFiles itself and puts the DdLedger metadata on them, which the props file
     has already made visible to the analyzers.

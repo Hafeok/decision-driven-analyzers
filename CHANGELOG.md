@@ -13,6 +13,21 @@ consumer that builds with warnings as errors, and are recorded as such.
 
 ### Added
 
+- **Facts, and the measured rules that read them.** A host computes what one compilation cannot
+  see and writes it to a facts file, which reaches the analyzers as an `AdditionalFile` with
+  `DdFacts` metadata; the package passes `DdFactsFile`, by default `decision-driven.ddfacts` in the
+  project's intermediate directory, when it exists. The format is in `docs/rules/facts-input.md`.
+  **`DD0029`** reports each site a measure counts at its symbol, with the severity the governing
+  tolerance gives it: nothing with no tolerance, a warning under an unaccepted one, an error under
+  an accepted tolerance of zero, information inside an accepted tolerance, and outside it an error
+  for a site new since the baseline and a warning for one that was there. **`DD0030`** reports an
+  assembly once when its measure is outside an accepted tolerance. **`DD0031`** is an error when
+  an accepted tolerance covers a measure the build has no facts for, or facts computed from files
+  that have since changed. A site in a changed file is unknown and is not reported
+  (`MeasuredRules.FactsArriveAsAnAdditionalFile`, `StaleFactsAreUnknown`,
+  `SeverityComesFromTheTolerance`, `NewSitesAreErrorsOverTolerance`, `MissingFactsAreSaid`,
+  `MeasuredRulesTakeTheDecisionQuestion`;
+  [#157](https://github.com/Hafeok/decision-driven-analyzers/issues/157)).
 - **A tolerance on a decision.** A decision in the interim front matter may carry
   `tolerance: <measure> max|min <number> [<scope>]`: a measure id, a bound between 0 and 1, and an
   assembly name or prefix. The generator carries it on the decision's type as

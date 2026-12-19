@@ -52,7 +52,7 @@ the report tool or by another host, and handed to the analyzers as an `Additiona
 the methods of other assemblies write. The analyzer reports a fact at the declaration it is about.
 It never computes one, reads no other file and starts no process.
 
-**A stale fact is unknown.** Each fact carries a SHA-256 of the files it was computed from. The
+**A stale fact is unknown.** The facts carry, for every source file of an assembly, the checksum the compiler already holds for it. The
 analyzer compares that with the text it is compiling, and a fact that does not match is not
 reported. A wrong diagnostic teaches the reader to ignore the right ones; a missing one is
 recovered at the next refresh.
@@ -63,7 +63,7 @@ its tolerance, a site that is not in the baseline is an error and one that is in
 The change that pushed the value over is the one that is refused, and code that was already there
 does not block unrelated work.
 
-**Missing facts are said** (DDBUILD0003). A build in which an accepted tolerance needs facts and
+**Missing facts are said** (DD0031). A build in which an accepted tolerance needs facts and
 none were supplied fails and names the measure.
 
 ## Alternatives considered
