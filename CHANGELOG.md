@@ -13,6 +13,14 @@ consumer that builds with warnings as errors, and are recorded as such.
 
 ### Added
 
+- **`DD0028`**, tier 2: a transaction reaches one store. A call to a member named in
+  `ArchWritingMembers` that is inside a transaction and goes to anything but the transaction's
+  own store is reported at the call, because the transaction cannot revert it. The store is the
+  type of what the transaction was started on; an ambient transaction takes the first store
+  written inside it; a type and a base or interface of it are one store. The answers are an
+  outbox row in the same transaction or a compensating act
+  (`Acts.TransactionReachesOneStore`;
+  [#153](https://github.com/Hafeok/decision-driven-analyzers/issues/153)).
 - **`DD0027`**, tier 2: concerns stay out of domain acts. An act that writes a thing and also
   carries observability or tolerance for success inline is reported once per category, at the
   first site. Observability is a call on a type named in `ArchObservabilityTypes`, added to

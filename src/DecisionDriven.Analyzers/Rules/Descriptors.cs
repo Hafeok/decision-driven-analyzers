@@ -263,6 +263,19 @@ internal static class Descriptors
             + "nothing about which part depends on which.");
 
     /// <summary>
+    /// <c>Acts.TransactionReachesOneStore</c>. Tier 2 (<c>RuleTiers.ThreeTiers</c>): a store is
+    /// told apart by the type of what a call was made on, which two handles on one database defeat.
+    /// </summary>
+    internal static readonly DiagnosticDescriptor TransactionReach = Rule(
+        DiagnosticIds.TransactionReach,
+        "Write inside a transaction that cannot revert it",
+        "{0}. Decide: {1} | " + ExceptionPath + ". " + Guard,
+        "A transaction reverts what its own store can roll back and nothing else. A message sent "
+            + "or a second store written inside it stays done when it rolls back, so the scope "
+            + "promises what it cannot do.",
+        DiagnosticSeverity.Warning);
+
+    /// <summary>
     /// <c>Acts.ConcernsStayOutOfDomainActs</c>. Tier 2 (<c>RuleTiers.ThreeTiers</c>): which types
     /// are observability and which are tolerance is a list of names.
     /// </summary>
@@ -346,7 +359,8 @@ internal static class Descriptors
         UnreturnedChange,
         UnstatedOutcome,
         WriteSpread,
-        InlineConcern);
+        InlineConcern,
+        TransactionReach);
 
     /// <summary>
     /// One descriptor, at the severity its tier declares.
