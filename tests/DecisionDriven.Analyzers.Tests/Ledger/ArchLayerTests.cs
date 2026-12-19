@@ -75,6 +75,8 @@ public sealed class ArchLayerTests
             "ArchLayerAttribute",
             "ContractAttribute",
             "DomainModelAttribute",
+            "ActsAttribute",
+            "ActResultAttribute",
             "HotPathAttribute",
             "MemoizedAttribute",
             "DesignDecisionAttribute",

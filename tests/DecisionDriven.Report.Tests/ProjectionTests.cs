@@ -62,7 +62,9 @@ public sealed class ProjectionTests : IDisposable
             {
                 ("M:Fix.Cites.Pool.Rent", "DesignDecision", "dec:fixture/PoolIsIntended", "Pool"),
                 ("N:Fix.Cites.Model", "DomainModel", "dec:fixture/ModelNamespace", (string?)null),
+                ("N:Fix.Cites.Orders", "Acts", "dec:fixture/ActsNamespace", (string?)null),
                 ("T:Fix.Cites.IQuadSource", "Contract", "dec:fixture/QuadSourceContract", (string?)null),
+                ("T:Fix.Cites.Orders.Outcome`1", "ActResult", "dec:fixture/OutcomeStatesTheEnd", (string?)null),
             },
             found
                 .OrderBy(c => c.Symbol, StringComparer.Ordinal)
@@ -214,12 +216,18 @@ public sealed class ProjectionTests : IDisposable
         + "    statement: \"This pool is intended\"\n"
         + "  - key: ModelNamespace\n"
         + "    statement: \"Fix.Cites.Model is the model\"\n"
+        + "  - key: ActsNamespace\n"
+        + "    statement: \"Fix.Cites.Orders holds the acts\"\n"
+        + "  - key: OutcomeStatesTheEnd\n"
+        + "    statement: \"An act returns an Outcome\"\n"
         + "  - key: NobodyCitesThis\n"
         + "    statement: \"Filed and never cited\"\n"
         + "---\n";
 
     private const string Citing =
         "[assembly: DecisionDriven.DomainModel(\"Fix.Cites.Model\", typeof(DecisionDriven.Ledger.Fixture.Shape.ModelNamespace))]\n"
+        + "[assembly: DecisionDriven.Acts(\"Fix.Cites.Orders\", typeof(DecisionDriven.Ledger.Fixture.Shape.ActsNamespace))]\n"
+        + "[assembly: DecisionDriven.ActResult(typeof(Fix.Cites.Orders.Outcome<>), typeof(DecisionDriven.Ledger.Fixture.Shape.OutcomeStatesTheEnd))]\n"
         + "namespace Fix.Cites\n"
         + "{\n"
         + "    [DecisionDriven.Contract(typeof(DecisionDriven.Ledger.Fixture.Shape.QuadSourceContract), Role = \"store read side\")]\n"
@@ -228,7 +236,8 @@ public sealed class ProjectionTests : IDisposable
         + "        int Read();\n"
         + "    }\n"
         + "}\n"
-        + "namespace Fix.Cites.Model { public readonly record struct Quad(int Value); }\n";
+        + "namespace Fix.Cites.Model { public readonly record struct Quad(int Value); }\n"
+        + "namespace Fix.Cites.Orders { public sealed class Outcome<T> { public sealed class Refused { } } }\n";
 
     private const string Pooled =
         "namespace Fix.Cites\n"
@@ -249,6 +258,8 @@ public sealed class ProjectionTests : IDisposable
         + "        public static class QuadSourceContract { public const string Id = \"dec:fixture/QuadSourceContract\"; public const string Key = \"QuadSourceContract\"; public const string Namespace = \"fixture\"; }\n"
         + "        public static class PoolIsIntended { public const string Id = \"dec:fixture/PoolIsIntended\"; public const string Key = \"PoolIsIntended\"; public const string Namespace = \"fixture\"; }\n"
         + "        public static class ModelNamespace { public const string Id = \"dec:fixture/ModelNamespace\"; public const string Key = \"ModelNamespace\"; public const string Namespace = \"fixture\"; }\n"
+        + "        public static class ActsNamespace { public const string Id = \"dec:fixture/ActsNamespace\"; public const string Key = \"ActsNamespace\"; public const string Namespace = \"fixture\"; }\n"
+        + "        public static class OutcomeStatesTheEnd { public const string Id = \"dec:fixture/OutcomeStatesTheEnd\"; public const string Key = \"OutcomeStatesTheEnd\"; public const string Namespace = \"fixture\"; }\n"
         + "        public static class NobodyCitesThis { public const string Id = \"dec:fixture/NobodyCitesThis\"; public const string Key = \"NobodyCitesThis\"; public const string Namespace = \"fixture\"; }\n"
         + "    }\n"
         + "}\n";

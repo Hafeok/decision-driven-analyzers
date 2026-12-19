@@ -20,10 +20,12 @@ internal static class Attributes
     internal const string DomainModel = "DomainModelAttribute";
     internal const string HotPath = "HotPathAttribute";
     internal const string DesignDecision = "DesignDecisionAttribute";
+    internal const string Acts = "ActsAttribute";
+    internal const string ActResult = "ActResultAttribute";
 
     /// <summary>The attributes that cite a decision, which is what the projection is about.</summary>
     internal static readonly ImmutableArray<string> Citing =
-        ImmutableArray.Create(Contract, DomainModel, HotPath, DesignDecision);
+        ImmutableArray.Create(Contract, DomainModel, HotPath, DesignDecision, Acts, ActResult);
 
     /// <summary>
     /// The closed set of <c>ExceptionScope</c> values, in declaration order, so an enum argument can

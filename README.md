@@ -12,6 +12,9 @@ not ship it.
   named by its key.
 - Code cites one with `[Contract(typeof(<Set>.<Key>))]`, `[DomainModel(...)]`, `[HotPath(...)]`, or
   `[DesignDecision(typeof(<Set>.<Key>), Scope = …)]` to accept a violation.
+- `[assembly: Acts("<namespace>", typeof(<Set>.<Key>))]` declares where a project's acts are, and
+  `[assembly: ActResult(typeof(Result<>), typeof(<Set>.<Key>))]` declares the type an act returns to
+  say how it ended. Both are checked by DD0007.
 - `[Memoized]` on a private field of a model class cites nothing: it says the field caches a pure
   computation, and DD0019 checks that it does rather than reporting the write. Three forms are
   accepted: a value filled once, a `ConcurrentDictionary` filled by `GetOrAdd`, and a `HashSet` or

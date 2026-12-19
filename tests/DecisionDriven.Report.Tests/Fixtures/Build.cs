@@ -40,6 +40,19 @@ namespace DecisionDriven
         public bool IncludeSubNamespaces { get; set; } = true;
     }
 
+    [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true)]
+    internal sealed class ActsAttribute : global::System.Attribute
+    {
+        public ActsAttribute(string namespacePrefix, global::System.Type decision) { }
+        public bool IncludeSubNamespaces { get; set; } = true;
+    }
+
+    [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true)]
+    internal sealed class ActResultAttribute : global::System.Attribute
+    {
+        public ActResultAttribute(global::System.Type result, global::System.Type decision) { }
+    }
+
     [global::System.AttributeUsage(global::System.AttributeTargets.All)]
     internal sealed class HotPathAttribute : global::System.Attribute
     {

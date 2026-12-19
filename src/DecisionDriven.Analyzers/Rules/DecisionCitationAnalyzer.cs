@@ -33,6 +33,8 @@ public sealed class DecisionCitationAnalyzer : DiagnosticAnalyzer
     private const string DomainModelAttribute = "DecisionDriven.DomainModelAttribute";
     private const string HotPathAttribute = "DecisionDriven.HotPathAttribute";
     private const string DesignDecisionAttribute = "DecisionDriven.DesignDecisionAttribute";
+    private const string ActsAttribute = "DecisionDriven.ActsAttribute";
+    private const string ActResultAttribute = "DecisionDriven.ActResultAttribute";
 
     private const string RoleArgument = "Role";
     private const string ScopeArgument = "Scope";
@@ -101,9 +103,14 @@ public sealed class DecisionCitationAnalyzer : DiagnosticAnalyzer
 
         CheckRequiredNamedArgument(context, attribute, kind.Value, arguments);
 
-        if (kind.Value == Citation.DomainModel)
+        if (kind.Value is Citation.DomainModel or Citation.Acts)
         {
-            CheckNamespacePrefix(context, arguments, namespaces);
+            CheckNamespacePrefix(context, kind.Value, arguments, namespaces);
+        }
+
+        if (kind.Value == Citation.ActResult)
+        {
+            CheckResultType(context, arguments);
         }
     }
 
@@ -115,8 +122,9 @@ public sealed class DecisionCitationAnalyzer : DiagnosticAnalyzer
         SeparatedSyntaxList<AttributeArgumentSyntax> arguments,
         GeneratedDecisions decisions)
     {
-        // DomainModel takes the namespace prefix first, so the decision is the second argument.
-        int position = kind == Citation.DomainModel ? 1 : 0;
+        // DomainModel and Acts take the namespace prefix first, and ActResult the result type, so
+        // for those three the decision is the second argument.
+        int position = kind is Citation.DomainModel or Citation.Acts or Citation.ActResult ? 1 : 0;
 
         AttributeArgumentSyntax? argument = PositionalArgument(arguments, position);
         if (argument is null)
@@ -213,9 +221,10 @@ public sealed class DecisionCitationAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    /// <summary>A DomainModel prefix names a namespace this assembly declares.</summary>
+    /// <summary>A DomainModel or Acts prefix names a namespace this assembly declares.</summary>
     private static void CheckNamespacePrefix(
         SyntaxNodeAnalysisContext context,
+        Citation kind,
         SeparatedSyntaxList<AttributeArgumentSyntax> arguments,
         AssemblyNamespaces namespaces)
     {
@@ -241,8 +250,51 @@ public sealed class DecisionCitationAnalyzer : DiagnosticAnalyzer
         Report(
             context,
             argument.GetLocation(),
-            $"[DomainModel] declares '{prefix}' to be domain model, and '{assembly}' has no such namespace",
+            $"[{Name(kind)}] declares '{prefix}' to {(kind == Citation.Acts ? "hold acts" : "be domain model")}, and '{assembly}' has no such namespace",
             $"name a namespace '{assembly}' declares, or move the declaration to the assembly that owns the namespace");
+    }
+
+    /// <summary>
+    /// An ActResult names a type that can be returned: a class, struct, record or interface, as a
+    /// <c>typeof</c>.
+    /// </summary>
+    /// <remarks>
+    /// <c>Acts.ActResultIsDeclared</c>. <c>void</c>, a pointer, an array or a type parameter cannot
+    /// say how an act ended, and DD0025 would then be comparing return types with something no
+    /// method returns: the declaration would be silent rather than wrong.
+    /// </remarks>
+    private static void CheckResultType(
+        SyntaxNodeAnalysisContext context,
+        SeparatedSyntaxList<AttributeArgumentSyntax> arguments)
+    {
+        AttributeArgumentSyntax? argument = PositionalArgument(arguments, 0);
+        if (argument is null)
+        {
+            return;
+        }
+
+        if (argument.Expression is TypeOfExpressionSyntax typeOf
+            && context.SemanticModel.GetTypeInfo(typeOf.Type, context.CancellationToken).Type is { } named)
+        {
+            if (named.TypeKind == TypeKind.Error
+                || named is INamedTypeSymbol { SpecialType: SpecialType.None, TypeKind: TypeKind.Class or TypeKind.Struct or TypeKind.Interface })
+            {
+                return;
+            }
+
+            Report(
+                context,
+                typeOf.Type.GetLocation(),
+                $"[ActResult] names '{named.ToDisplayString()}', which cannot say how an act ended",
+                "name a class, struct, record or interface whose value is succeeded, refused or failed");
+            return;
+        }
+
+        Report(
+            context,
+            argument.GetLocation(),
+            "the result argument of [ActResult] is not a typeof expression",
+            "pass typeof of the type an act returns, as typeof(Result<>) for an open generic");
     }
 
     private static AttributeArgumentSyntax? PositionalArgument(
@@ -292,6 +344,8 @@ public sealed class DecisionCitationAnalyzer : DiagnosticAnalyzer
         Citation.Contract => "Contract",
         Citation.DomainModel => "DomainModel",
         Citation.HotPath => "HotPath",
+        Citation.Acts => "Acts",
+        Citation.ActResult => "ActResult",
         _ => "DesignDecision",
     };
 
@@ -305,9 +359,11 @@ public sealed class DecisionCitationAnalyzer : DiagnosticAnalyzer
         DomainModel,
         HotPath,
         DesignDecision,
+        Acts,
+        ActResult,
     }
 
-    /// <summary>The four citing attributes, as this compilation sees them.</summary>
+    /// <summary>The six citing attributes, as this compilation sees them.</summary>
     /// <remarks>
     /// Resolved once per compilation. The attributes are emitted <c>internal</c> into every
     /// compilation, so they are matched by full metadata name and each assembly has its own.
@@ -344,6 +400,8 @@ public sealed class DecisionCitationAnalyzer : DiagnosticAnalyzer
             compilation.GetTypeByMetadataName(DomainModelAttribute),
             compilation.GetTypeByMetadataName(HotPathAttribute),
             compilation.GetTypeByMetadataName(DesignDecisionAttribute),
+            compilation.GetTypeByMetadataName(ActsAttribute),
+            compilation.GetTypeByMetadataName(ActResultAttribute),
         });
 
         internal Citation? Kind(INamedTypeSymbol attributeType)
