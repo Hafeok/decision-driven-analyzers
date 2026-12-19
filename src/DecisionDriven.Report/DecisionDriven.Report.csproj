@@ -53,6 +53,7 @@
     <Compile Include="../DecisionDriven.Analyzers/Ledger/Identifiers.cs" Link="Ledger/Identifiers.cs" />
     <Compile Include="../DecisionDriven.Analyzers/Ledger/LedgerModel.cs" Link="Ledger/LedgerModel.cs" />
     <Compile Include="../DecisionDriven.Analyzers/Ledger/NTriplesReader.cs" Link="Ledger/NTriplesReader.cs" />
+    <Compile Include="../DecisionDriven.Analyzers/Ledger/Tolerance.cs" Link="Ledger/Tolerance.cs" />
   </ItemGroup>
 
   <!--

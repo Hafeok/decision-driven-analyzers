@@ -187,7 +187,7 @@ The N-Triples path is implemented and has no producer yet: a file tagged
 | [DD0028](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0028.md) | 2 | A transaction reaches one store: a write to anything else inside it cannot be reverted with it | unreleased |
 | [DDBUILD0001](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DDBUILD0001.md) | 1 | The Roslyn pin matches the floor the analyzers declare | shipped |
 | [DDBUILD0002](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DDBUILD0002.md) | 1 | The package carries its code-fixes assembly | shipped |
-| [DDGEN0001-0006](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/ledger-input.md) | — | The decision input is well formed | shipped |
+| [DDGEN0001-0007](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/ledger-input.md) | — | The decision input is well formed | shipped |
 
 Id families: `DD` for Roslyn analyzers, `DDBUILD` for build-target checks, `DDGEN` for generator
 diagnostics.

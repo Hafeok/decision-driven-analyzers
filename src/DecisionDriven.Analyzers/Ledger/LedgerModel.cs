@@ -37,6 +37,13 @@ internal sealed class DecisionVersion
 
     /// <summary>The one-line statement, carried for the interim form and unused by emission.</summary>
     internal string? Statement { get; set; }
+
+    /// <summary>
+    /// The tolerance this version sets on a measure, if any
+    /// (<c>MeasuredRules.ToleranceIsOnADecision</c>). On the version, so a changed tolerance is a
+    /// new version and needs its own acceptance.
+    /// </summary>
+    internal Tolerance? Tolerance { get; set; }
 }
 
 /// <summary>
@@ -251,6 +258,9 @@ internal sealed class LedgerNamespace
     /// collision here instead, so the duplicate is caught in the form where it is easiest to make.
     /// </remarks>
     internal List<InterimKeyClaim> DuplicateInterimKeys { get; } = new List<InterimKeyClaim>();
+
+    /// <summary>Tolerance lines that could not be read, as (key, text, path).</summary>
+    internal List<(string Key, string Text, string Path)> UnreadableTolerances { get; } = new List<(string, string, string)>();
 
     internal Decision GetOrAdd(string id)
     {

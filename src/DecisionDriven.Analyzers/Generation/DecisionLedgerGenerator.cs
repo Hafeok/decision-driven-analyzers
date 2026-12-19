@@ -184,6 +184,11 @@ public sealed class DecisionLedgerGenerator : IIncrementalGenerator
                     claim.FirstPath + " and " + claim.SecondPath));
             }
 
+            foreach ((string key, string text, string path) in ns.UnreadableTolerances)
+            {
+                context.ReportDiagnostic(Diagnostic.Create(LedgerDiagnostics.UnreadableTolerance, Location.None, path, text, key));
+            }
+
             Dictionary<string, string> keyOwners = new Dictionary<string, string>(System.StringComparer.Ordinal);
 
             foreach (string decisionId in decisionIds)
