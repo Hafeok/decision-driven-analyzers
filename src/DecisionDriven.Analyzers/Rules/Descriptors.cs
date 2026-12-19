@@ -263,6 +263,18 @@ internal static class Descriptors
             + "nothing about which part depends on which.");
 
     /// <summary>
+    /// <c>Acts.ActReturnsWhatItChanged</c>. Tier 1: one method body and one signature, and the
+    /// question has one answer.
+    /// </summary>
+    internal static readonly DiagnosticDescriptor UnreturnedChange = Rule(
+        DiagnosticIds.UnreturnedChange,
+        "Act changes something it does not return",
+        "{0}. Decide: {1} | " + ExceptionPath + ". " + Guard,
+        "An act reads what it needs, writes one thing, and returns what it changed. A change handed "
+            + "back through an argument, or made to the act's own state and not returned, is a change "
+            + "the next act depends on without anything in its signature saying so.");
+
+    /// <summary>
     /// Every descriptor this package ships, so DD0008 can read their declared tiers.
     /// </summary>
     /// <remarks>
@@ -291,7 +303,8 @@ internal static class Descriptors
         MutableModel,
         DynamicBinding,
         NamespaceFolder,
-        NamespaceCycle);
+        NamespaceCycle,
+        UnreturnedChange);
 
     /// <summary>
     /// One descriptor, at the severity its tier declares.

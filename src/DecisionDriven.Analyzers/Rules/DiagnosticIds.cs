@@ -78,6 +78,9 @@ internal static class DiagnosticIds
     /// <summary>A reference between namespaces of one layered compilation that lies on a cycle.</summary>
     internal const string NamespaceCycle = "DD0023";
 
+    /// <summary>An act that changes something it does not return.</summary>
+    internal const string UnreturnedChange = "DD0024";
+
     /// <summary>
     /// Every id family this package ships, longest first.
     /// </summary>

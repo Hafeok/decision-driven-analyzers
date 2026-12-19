@@ -28,11 +28,20 @@ internal sealed class DomainModelNamespaces
     /// <summary>True when the assembly declared no model at all.</summary>
     internal bool None => prefixes.Count == 0;
 
-    internal static DomainModelNamespaces Read(Compilation compilation)
+    internal static DomainModelNamespaces Read(Compilation compilation) => Read(compilation, Markers.DomainModel);
+
+    /// <summary>
+    /// The prefixes declared with <paramref name="marker"/>, which has the same shape.
+    /// </summary>
+    /// <remarks>
+    /// <c>Acts.ActsAreDeclared</c>: <c>[Acts]</c> is matched and scoped exactly as
+    /// <c>[DomainModel]</c> is, so it is read by the same code rather than by a copy of it.
+    /// </remarks>
+    internal static DomainModelNamespaces Read(Compilation compilation, string marker)
     {
         List<KeyValuePair<string, bool>> prefixes = new List<KeyValuePair<string, bool>>();
 
-        foreach (AttributeData attribute in Markers.All(compilation.Assembly, Markers.DomainModel))
+        foreach (AttributeData attribute in Markers.All(compilation.Assembly, marker))
         {
             if (attribute.ConstructorArguments.Length > 0
                 && attribute.ConstructorArguments[0].Value is string prefix
