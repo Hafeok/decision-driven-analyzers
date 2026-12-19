@@ -1,0 +1,94 @@
+# ADR-A19: Measured rules: severity from a tolerance, whole-graph facts through the compiler
+
+**Status:** Proposed
+**Date:** 2026-12-19
+**Deciders:** Emil
+
+Where this narrative and the decision file disagree, the decision file governs. The keys are in
+`docs/decisions/measured-rules.md`.
+
+## Context
+
+ADR-A01 gives every rule one tier, and with it one severity. That fits a rule whose answer is yes
+or no. It does not fit a design property that a codebase holds to a degree: the share of acts that
+write more than one thing, the share of a contract's uses that still branch on kind. For those, how
+much is tolerable is a decision a person accepts, and it differs between a new product and one
+being brought under the rules.
+
+ADR-A12 keeps whole-graph metrics in the report tool, because an analyzer sees one compilation.
+That is still true of the analyzer. It is no longer enough for the reader of the diagnostics. An
+agent writing code converges on a constraint only if it is told while it writes, in the place it
+already reads, which is the compiler's output. A number in a report produced after the build is
+read by whoever opens the report.
+
+The ruling this narrative implements: every level reports through Roslyn, so the feedback is
+picked up while the work is done.
+
+## Decision
+
+**A measured rule counts sites over opportunities** and reports a value between 0 and 1. What it
+could not decide is *unknown*, counted apart and never as zero. An excused site stays in the count
+that is shown.
+
+**The tolerance is on a decision.** A decision may carry a measure id, `max` or `min`, and a scope.
+Only an accepted tolerance binds, and where several cover one assembly the tightest applies.
+
+**Severity comes from the tolerance, not the rule.**
+
+| Tolerance covering the assembly | Each site | The assembly |
+| --- | --- | --- |
+| None | Hidden, and counted | Nothing |
+| On an unaccepted decision | Warning, saying so | Nothing |
+| Accepted, zero | Error | Nothing more is needed |
+| Accepted, above zero | Information | Error when the value is outside it |
+
+This does not loosen ADR-A01. A rule with a fixed tier keeps it. A measured rule is the gating
+form `Tier3NeverGatesWithoutBaseline` already allows: it gates only by a decision that states the
+threshold.
+
+**Facts arrive as an additional file.** What one compilation cannot see is computed outside it, by
+the report tool or by another host, and handed to the analyzers as an `AdditionalFile` with
+`DdFacts` metadata: values per measure and scope, sites by documentation id, and summaries of what
+the methods of other assemblies write. The analyzer reports a fact at the declaration it is about.
+It never computes one, reads no other file and starts no process.
+
+**A stale fact is unknown.** Each fact carries a SHA-256 of the files it was computed from. The
+analyzer compares that with the text it is compiling, and a fact that does not match is not
+reported. A wrong diagnostic teaches the reader to ignore the right ones; a missing one is
+recovered at the next refresh.
+
+**New sites are the errors.** With an accepted tolerance above zero, no single site is the one too
+many. The facts therefore name the sites present at a baseline commit. When the scope is outside
+its tolerance, a site that is not in the baseline is an error and one that is in it is a warning.
+The change that pushed the value over is the one that is refused, and code that was already there
+does not block unrelated work.
+
+**Missing facts are said** (DDBUILD0003). A build in which an accepted tolerance needs facts and
+none were supplied fails and names the measure.
+
+## Alternatives considered
+
+- **Keep whole-graph measures in the report only.** Rejected by the ruling above: the report is
+  read after the work, and the constraint has to be met during it.
+- **Let the analyzer load the other assemblies itself.** Rejected: an analyzer that does I/O is
+  slow on every keystroke, behaves differently in an IDE and in a build, and RS1035 forbids it.
+- **An `.editorconfig` severity per measure.** Rejected: that is a tolerance nobody accepted, and
+  DD0008 exists to refuse it.
+- **Fail every site when a scope is over its tolerance.** Rejected: it blocks work unrelated to
+  the change that caused it and gives the author nothing to act on.
+- **Trust facts without a hash.** Rejected: a fact about a file that has since changed is a wrong
+  diagnostic with a location on it.
+
+## Consequences
+
+- The ledger input gains an optional tolerance, and `docs/rules/ledger-input.md` records it. A
+  ledger without one reads as it does today.
+- The package gains a `DdFacts` item and a build check. The facts schema is versioned and is part
+  of the package's public surface.
+- The classification of writes (ADR-A18) is shared with whatever computes the facts, so a count
+  from the analyzer and a count from the host are the same count.
+- The first measured rules are the ones in ADR-A18. Under a tolerance of zero they behave as
+  ordinary error rules, which is the form that works with no facts at all.
+- Calls into other assemblies stay unknown until the facts carry summaries for them.
+- The build remains the verdict. An IDE shows the same diagnostics from the same facts, and a
+  continuous-integration build repeats them from fresh ones.

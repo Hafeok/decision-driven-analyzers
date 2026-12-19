@@ -212,6 +212,8 @@ all unaccepted (see [Status](#status)).
 | [`hierarchies`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/decisions/hierarchies.md) | Closed hierarchies and stubs (DD0017, DD0018) |
 | [`immutable-model`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/decisions/immutable-model.md) | An immutable domain model, with builders as the escape hatch (DD0019) |
 | [`whole-graph-report`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/decisions/whole-graph-report.md) | What `DecisionDriven.Report` computes, and that none of it gates |
+| [`acts`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/decisions/acts.md) | An act writes one thing and returns it; concerns and transactions around it (DD0024-DD0028, proposed, no analyzer yet) |
+| [`measured-rules`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/decisions/measured-rules.md) | Severity from an accepted tolerance, and whole-graph facts through the compiler (proposed, no analyzer yet) |
 | [`release-process`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/decisions/release-process.md) | A published package is the tested package, and a tag publishes only through the checks |
 
 Whole-graph metrics — instability, abstractness, contract divergence, LCOM4 — are not rules. They
