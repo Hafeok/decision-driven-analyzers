@@ -28,4 +28,7 @@ DD0025
 DD0026
 DD0027
 DD0028
+# Not under Violations/: Sample.Layer1/INamed.cs conforms, and is a site only once the facts say
+# nothing calls INamed.Describe and measures/sample-measures.md sets a tolerance on that.
+DD0029
 DDGEN0001

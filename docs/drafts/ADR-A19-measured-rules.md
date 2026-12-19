@@ -63,6 +63,14 @@ its tolerance, a site that is not in the baseline is an error and one that is in
 The change that pushed the value over is the one that is refused, and code that was already there
 does not block unrelated work.
 
+**The facts come from built assemblies.** `decisiondriven-report facts` writes the file, reading
+assemblies as metadata the way the report does. The checksum of each source file is already in the
+portable PDB, put there by the compiler, so the command hashes nothing and reads no source. A
+resident host over a live workspace was the other candidate. It would be fresher by one build and
+would bring MSBuild and the workspace layer into the tool, with the SDK resolution that goes with
+them; the facts say which files they still hold for, so one build behind is visible and not wrong.
+The first measure written is `seam.unused-members`: the interface members nothing calls.
+
 **Missing facts are said** (DD0031). A build in which an accepted tolerance needs facts and
 none were supplied fails and names the measure.
 

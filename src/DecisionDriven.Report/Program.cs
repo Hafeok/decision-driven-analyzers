@@ -28,6 +28,12 @@ internal static class Program
 {
     internal static int Main(string[] args)
     {
+        // MeasuredRules.FactsComeFromBuiltAssemblies: the facts command, with its own arguments.
+        if (args.Length > 0 && args[0] == "facts")
+        {
+            return Facts.FactsCommand.Start(args.Skip(1).ToArray());
+        }
+
         (Options? options, string? error) = Options.Parse(args);
 
         if (options is null)

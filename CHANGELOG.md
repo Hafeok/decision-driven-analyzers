@@ -28,6 +28,14 @@ consumer that builds with warnings as errors, and are recorded as such.
   `SeverityComesFromTheTolerance`, `NewSitesAreErrorsOverTolerance`, `MissingFactsAreSaid`,
   `MeasuredRulesTakeTheDecisionQuestion`;
   [#157](https://github.com/Hafeok/decision-driven-analyzers/issues/157)).
+- **`decisiondriven-report facts`** writes the facts file the measured rules read, from built
+  assemblies and their portable PDBs: the source checksums are the ones the compiler recorded, so
+  nothing is hashed, built or run. `--baseline` takes an earlier facts file and marks each site
+  new or base, and `--watch` writes the facts again when an assembly changes. The first measure
+  is `seam.unused-members`, the share of interface members nothing calls; an interface with no
+  caller among the assemblies read is unknown (`MeasuredRules.FactsComeFromBuiltAssemblies`,
+  `UnusedInterfaceMembersAreMeasured`;
+  [#159](https://github.com/Hafeok/decision-driven-analyzers/issues/159)).
 - **A tolerance on a decision.** A decision in the interim front matter may carry
   `tolerance: <measure> max|min <number> [<scope>]`: a measure id, a bound between 0 and 1, and an
   assembly name or prefix. The generator carries it on the decision's type as

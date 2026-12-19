@@ -19,4 +19,11 @@ public sealed class Service
     /// Gets the name of the store behind this service.
     /// </summary>
     public string StoreName => store.Name;
+
+    /// <summary>
+    /// Gets the name of anything that has one.
+    /// </summary>
+    /// <param name="named">The thing to name.</param>
+    /// <returns>Its name.</returns>
+    internal static string NameOf(INamed named) => named.Name;
 }

@@ -50,6 +50,13 @@ Two violations are not source files, because of what they are about:
 - **DDGEN0001** is about ledger input, so it is `Sample.Layer0/Violations/DDGEN0001.md`, a set file
   with two decisions claiming one key, added to that project's `AdditionalFiles` under the define.
 
+- **DD0029** is a measured rule, so its sample is not a violation in the source at all.
+  `Sample.Layer1/INamed.cs` conforms. `check-violations.sh` runs `decisiondriven-report facts` over
+  the conforming build, which finds that nothing calls `INamed.Describe`, and passes the facts to
+  the violating build as `DdFactsFile`. That build also reads `measures/sample-measures.md`, the
+  one decision that sets a tolerance on the measure. Facts and tolerance together are what make
+  the site a diagnostic; the conforming build has neither.
+
 `_Acts.cs` is not a violation either: it declares `Sample.Layer2.Violations.Orders` to hold acts, which
 is what makes the act rules run on the files in `Violations/Orders/`. It also declares the result type an
 act returns, which is what makes DD0025 run. `Sample.Layer2.csproj` names the two members that write,

@@ -8,20 +8,21 @@
 # artifact the build job uploaded; locally, the output of
 # `dotnet pack DecisionDriven.slnx -c Release -o artifacts/packages`.
 #
-# Four checks, each of which fails the script:
+# Five checks, each of which fails the script:
 #
 #   1. The package NuGet restores is byte-identical to the one in artifacts/packages. The feed
 #      is added to the configured sources rather than replacing them, so a package with the same
 #      id and version from anywhere else could otherwise be what gets tested.
 #   2. The conforming build is silent. Warnings are errors, so it succeeding is the check.
-#   3. With DD_SAMPLE_VIOLATIONS, every id in violations.expected is reported exactly as many times
+#   3. The facts command writes a facts file from the conforming build's assemblies.
+#   4. With DD_SAMPLE_VIOLATIONS and those facts, every id in violations.expected is reported exactly as many times
 #      as it says (once, unless a count follows the id; a # starts a comment), and nothing else is. Silence from step 2 is also what an analyzer that never loaded would
 #      produce; this is the step that tells the two apart.
-#   4. DDBUILD0001 fires when the Roslyn pin and the expected floor disagree. That check guards
+#   5. DDBUILD0001 fires when the Roslyn pin and the expected floor disagree. That check guards
 #      this repository's own build and does not travel in the package, so it is run against the
 #      analyzer project rather than the samples.
 #
-# A missing id in step 3 is a packaging defect until shown otherwise: the same rule passing its
+# A missing id in step 4 is a packaging defect until shown otherwise: the same rule passing its
 # in-memory tests and not firing here means the nupkg is not what the tests tested.
 
 set -euo pipefail
@@ -81,7 +82,27 @@ if [ "$want" != "$got" ]; then
 fi
 echo "   sha512 ${want:0:16}... matches"
 
-echo "== 3. violating build: each expected id exactly as often as expected"
+# The facts the measured rule reports (MeasuredRules.FactsComeFromBuiltAssemblies), computed from
+# the conforming build above and passed to the violating builds below as DdFactsFile. The facts
+# command reads the assemblies and their PDBs and nothing else, and the violating build compiles
+# the same files with one more define, so the checksums in the facts are the ones the compiler
+# holds. Run from source: this step is about the analyzers in the package reading a facts file,
+# and the packaged tool is installed and run by the report step of the job.
+echo "== 3. facts from the conforming build"
+facts="$logs/samples.ddfacts"
+fact_args=()
+for project in "${projects[@]}"; do
+  fact_args+=(--assembly "$samples/$project/bin/Release/net10.0/$project.dll")
+done
+if ! dotnet run --project "$root/src/DecisionDriven.Report" --configuration Release -- \
+    facts "${fact_args[@]}" --repo "$root" --out "$facts" > "$logs/facts.log" 2>&1; then
+  cat "$logs/facts.log"
+  echo "::error::The facts command could not write $facts."
+  exit 1
+fi
+grep -c $'^site\t' "$facts" | sed 's/^/   sites: /'
+
+echo "== 4. violating build: each expected id exactly as often as expected"
 : > "$logs/violations.log"
 : > "$logs/violations.diagnostics"
 for project in "${projects[@]}"; do
@@ -94,6 +115,7 @@ for project in "${projects[@]}"; do
   dotnet build "$samples/$project/$project.csproj" "${common[@]}" \
     --no-restore \
     -p:DD_SAMPLE_VIOLATIONS=true \
+    -p:DdFactsFile="$facts" \
     -p:BuildProjectReferences=false \
     -fl "-flp:logfile=$logs/$project.diagnostics;verbosity=quiet;NoSummary" \
     >> "$logs/violations.log" 2>&1 || true
@@ -141,7 +163,7 @@ if [ "$failed" != "0" ]; then
   exit 1
 fi
 
-echo "== 4. DDBUILD0001 against the analyzer project"
+echo "== 5. DDBUILD0001 against the analyzer project"
 # A deliberately wrong floor. This is the repository checking its own Roslyn pin, which is why it
 # is here and not in a sample: no consumer ever sees DDBUILD0001.
 if dotnet build "$root/src/DecisionDriven.Analyzers/DecisionDriven.Analyzers.csproj" \
