@@ -13,6 +13,20 @@ consumer that builds with warnings as errors, and are recorded as such.
 
 ### Added
 
+- **`DD0026`**, tier 2: an act writes one thing. A thing is the type of the value whose field or
+  property is written, or of the first argument to a member named in `ArchWritingMembers`. An act
+  that writes two is reported at the first write of the second, with every thing it writes named;
+  a type whose acts each write one thing, and not the same one, is reported once on the type.
+  Writes inside one transaction count as one thing
+  (`Acts.ActWritesOneThing`;
+  [#149](https://github.com/Hafeok/decision-driven-analyzers/issues/149)).
+- **`ArchWritingMembers`** and **`ArchTransactionStarts`**, two MSBuild lists the act rules read.
+  The first names the members that write to a data store or an integration, as
+  `Namespace.Type.Member` or `Namespace.Type.*`; a call to one is a write for every act rule, so
+  `DD0025` reads it too. The second names where a transaction starts and is added to defaults for
+  Entity Framework Core, ADO.NET and `TransactionScope`. Both are unset by default, and unset
+  changes nothing (`Acts.WritesAreClassifiedOnce`, `Acts.TransactionReachesOneStore`;
+  [#149](https://github.com/Hafeok/decision-driven-analyzers/issues/149)).
 - **`DD0025`**, tier 1: an act states its outcome. In a namespace declared with `[Acts]`, an act
   that throws, in its own body or in a private method it calls, or that writes and returns a
   value, returns a type declared with `[ActResult]`: directly, as the `T` of `Task<T>` or

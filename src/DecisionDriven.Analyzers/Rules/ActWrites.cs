@@ -48,18 +48,33 @@ internal static class ActWrites
 
         /// <summary>An argument the caller passed.</summary>
         Parameter,
+
+        /// <summary>
+        /// Whatever a member the consumer named as writing writes to: a store or an integration,
+        /// wherever the method got hold of it.
+        /// </summary>
+        Named,
     }
 
     /// <summary>One write.</summary>
     internal readonly struct Write
     {
-        internal Write(Root root, IParameterSymbol? parameter, string member, bool isCall, IOperation operation)
+        internal Write(
+            Root root,
+            IParameterSymbol? parameter,
+            string member,
+            bool isCall,
+            IOperation operation,
+            ITypeSymbol? thing,
+            ITypeSymbol? store = null)
         {
             Root = root;
             Parameter = parameter;
             Member = member;
             IsCall = isCall;
             Operation = operation;
+            Thing = thing;
+            Store = store;
         }
 
         internal Root Root { get; }
@@ -74,10 +89,21 @@ internal static class ActWrites
         internal bool IsCall { get; }
 
         internal IOperation Operation { get; }
+
+        /// <summary>
+        /// The thing written (<c>Acts.ActWritesOneThing</c>): the type of the value whose field or
+        /// property is written, or of the first argument to a named writing member.
+        /// </summary>
+        internal ITypeSymbol? Thing { get; }
+
+        /// <summary>For a named writing member, the type of what the call was made on.</summary>
+        internal ITypeSymbol? Store { get; }
     }
 
     /// <summary>The write <paramref name="operation"/> makes, or null when it makes none.</summary>
-    internal static Write? Classify(IOperation operation)
+    /// <param name="operation">The operation to read.</param>
+    /// <param name="writing">The members the consumer named as writing (<c>ArchWritingMembers</c>).</param>
+    internal static Write? Classify(IOperation operation, NamedMembers writing)
     {
         IOperation? target = operation switch
         {
@@ -90,6 +116,12 @@ internal static class ActWrites
         if (target is not null)
         {
             return Reached(target, operation, viaMember: false);
+        }
+
+        // store.Save(order): a member the consumer said writes, on whatever it was called on.
+        if (operation is IInvocationOperation { TargetMethod: { } named } call && writing.Names(named))
+        {
+            return NamedWrite(call, named);
         }
 
         // items.Add(x): a call that changes a collection, on state the method did not create.
@@ -108,6 +140,77 @@ internal static class ActWrites
     }
 
     /// <summary>
+    /// What <paramref name="receiver"/> is reached from: the field, property, parameter or local at
+    /// the start of the chain, and its type. <c>context.Orders.Add(x)</c> is held by
+    /// <c>context</c>.
+    /// </summary>
+    internal static ITypeSymbol? Held(IOperation? receiver)
+    {
+        ITypeSymbol? type = receiver?.Type;
+        IOperation? current = receiver;
+
+        while (current is not null)
+        {
+            switch (current)
+            {
+                case IConversionOperation conversion:
+                    current = conversion.Operand;
+                    continue;
+
+                case IParenthesizedOperation parenthesized:
+                    current = parenthesized.Operand;
+                    continue;
+
+                case IInvocationOperation { Instance: { } instance }:
+                    current = instance;
+                    continue;
+
+                case IFieldReferenceOperation field:
+                    type = field.Type;
+                    current = field.Instance;
+                    continue;
+
+                case IPropertyReferenceOperation property:
+                    type = property.Type;
+                    current = property.Instance;
+                    continue;
+
+                case IParameterReferenceOperation or ILocalReferenceOperation:
+                    return current.Type;
+            }
+
+            break;
+        }
+
+        return type;
+    }
+
+    private static Write NamedWrite(IInvocationOperation call, IMethodSymbol named)
+    {
+        // An extension method called as one has no instance: its receiver is its first argument.
+        bool extension = call.Instance is null && named.IsExtensionMethod && call.Arguments.Length > 0;
+        IOperation? receiver = extension ? call.Arguments[0].Value : call.Instance;
+        int first = extension ? 1 : 0;
+
+        ITypeSymbol? store = Held(receiver) ?? named.ContainingType;
+        ITypeSymbol? thing = store;
+
+        if (call.Arguments.Length > first)
+        {
+            IOperation value = call.Arguments[first].Value;
+
+            while (value is IConversionOperation { IsImplicit: true } conversion)
+            {
+                value = conversion.Operand;
+            }
+
+            thing = value.Type ?? thing;
+        }
+
+        return new Write(Root.Named, null, $"{named.ContainingType?.Name}.{named.Name}", isCall: true, call, thing, store);
+    }
+
+    /// <summary>
     /// Follows <paramref name="reference"/> back to where it starts, and says so when that is
     /// <c>this</c> or a parameter.
     /// </summary>
@@ -121,6 +224,7 @@ internal static class ActWrites
     private static Write? Reached(IOperation reference, IOperation operation, bool viaMember, string? called = null)
     {
         string? outermost = null;
+        ITypeSymbol? thing = null;
         IOperation current = reference;
 
         while (true)
@@ -129,12 +233,20 @@ internal static class ActWrites
             {
                 case IFieldReferenceOperation { Field: { IsStatic: false } field, Instance: { } instance }:
                     outermost ??= field.Name;
+                    thing ??= instance.Type;
                     viaMember = true;
                     current = instance;
                     continue;
 
                 case IPropertyReferenceOperation { Property: { IsStatic: false } property, Instance: { } instance }:
                     outermost ??= property.IsIndexer ? "this[]" : property.Name;
+
+                    // order.Lines[0] = x writes the order, not the list.
+                    if (!property.IsIndexer)
+                    {
+                        thing ??= instance.Type;
+                    }
+
                     viaMember = true;
                     current = instance;
                     continue;
@@ -169,12 +281,12 @@ internal static class ActWrites
         switch (current)
         {
             case IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }:
-                return new Write(Root.OwnState, null, member, called is not null, operation);
+                return new Write(Root.OwnState, null, member, called is not null, operation, thing ?? current.Type);
 
             // A struct passed by value is a copy: writing it changes nothing the caller holds.
             case IParameterReferenceOperation { Parameter: { } parameter }
                 when !(parameter.Type.IsValueType && parameter.RefKind == RefKind.None):
-                return new Write(Root.Parameter, parameter, member, called is not null, operation);
+                return new Write(Root.Parameter, parameter, member, called is not null, operation, thing ?? parameter.Type);
 
             default:
                 return null;

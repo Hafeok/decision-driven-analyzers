@@ -45,6 +45,25 @@
   </ItemGroup>
 
   <!--
+    What the act rules read about a project (DD0024 to DD0028). Both are MSBuild lists, separated
+    by ';' with ',' accepted too, and both reach the analyzers through a rewritten property for the
+    reason given above.
+
+      ArchWritingMembers      the members that write to a data store or an integration, each as
+                              Namespace.Type.Member, or Namespace.Type.* for every member of the
+                              type. A generic type is written without its parameters. Naming an
+                              interface or a base class covers what implements or derives from it.
+      ArchTransactionStarts   where a transaction starts, in the same form, with
+                              Namespace.Type.new for a constructor. Added to the defaults: Entity
+                              Framework Core's Database.BeginTransaction, DbConnection.BeginTransaction
+                              and their async forms, and new TransactionScope(...).
+  -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="_DecisionDrivenArchWritingMembers" />
+    <CompilerVisibleProperty Include="_DecisionDrivenArchTransactionStarts" />
+  </ItemGroup>
+
+  <!--
     Not a setting. The intermediate output directory is where build tasks write the source files
     they generate (AssemblyInfo.cs, a test platform's entry point), and it is one of the three
     places RuleTiers.GeneratedCodeIsExempt counts as generated. DD0008 reads it, together with the

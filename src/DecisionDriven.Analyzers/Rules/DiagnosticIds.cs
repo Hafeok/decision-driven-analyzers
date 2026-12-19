@@ -84,6 +84,9 @@ internal static class DiagnosticIds
     /// <summary>An act that writes or throws and does not say how it ended.</summary>
     internal const string UnstatedOutcome = "DD0025";
 
+    /// <summary>An act, or a type's acts together, writing more than one thing.</summary>
+    internal const string WriteSpread = "DD0026";
+
     /// <summary>
     /// Every id family this package ships, longest first.
     /// </summary>

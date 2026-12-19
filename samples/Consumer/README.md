@@ -52,7 +52,8 @@ Two violations are not source files, because of what they are about:
 
 `_Acts.cs` is not a violation either: it declares `Sample.Layer2.Violations.Orders` to hold acts, which
 is what makes the act rules run on the files in `Violations/Orders/`. It also declares the result type an
-act returns, which is what makes DD0025 run.
+act returns, which is what makes DD0025 run. `Sample.Layer2.csproj` names the two members that write,
+in `ArchWritingMembers`, which is what DD0026 counts.
 
 `_Model.cs` is not a violation: it declares the `[DomainModel]` namespace the model-surface
 violations need, and `Model/Stores/_Stores.cs` is the sub-namespace that declaration leaves out.

@@ -10,6 +10,14 @@
       from each, and a regression reports it as a second DD0010.
     -->
     <ArchContractTypeAssemblies>Sample.Layer0;Sample.Layer1</ArchContractTypeAssemblies>
+
+    <!--
+      The members that write to a store or an integration, for the act rules. Two entries for the
+      same reason as above: Violations/Orders/DD0026.cs writes one thing through each, and a
+      regression that delivers only the first entry leaves one thing written and DD0026 silent.
+      The types exist only under DD_SAMPLE_VIOLATIONS; naming a type that is not there does nothing.
+    -->
+    <ArchWritingMembers>Sample.Layer2.Violations.Orders.IOrderStore.Save;Sample.Layer2.Violations.Orders.IOrderBus.Publish</ArchWritingMembers>
   </PropertyGroup>
 
   <ItemGroup>

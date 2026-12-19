@@ -165,6 +165,26 @@ public sealed class UnstatedOutcomeTests
     }
 
     [Fact]
+    public void A_call_to_a_member_named_as_writing_is_a_write()
+    {
+        // Acts.WritesAreClassifiedOnce: one classification, read by every act rule.
+        Diagnostic diagnostic = Assert.Single(RuleHarness.Run(
+            new UnstatedOutcomeAnalyzer(),
+            ContractSource.File(
+                Result + " namespace Consumer.Orders { public interface IStore { void Save(object item); } "
+                + "public sealed class PlaceOrder { private readonly IStore store; public PlaceOrder(IStore store) { this.store = store; } "
+                + "public bool Handle(string order) { store.Save(order); return true; } } }",
+                Acts("Consumer.Orders") + ActResult(Generic)),
+            assemblyName: "Consumer",
+            editorConfig: new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["build_property.ArchWritingMembers"] = "Consumer.Orders.IStore.Save",
+            }));
+
+        Assert.Contains("calls 'IStore.Save' and returns 'bool'", diagnostic.GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void An_assembly_that_declares_no_result_is_not_checked()
     {
         // Acts.ActStatesItsOutcome: silent, because there is no declared type to return.
