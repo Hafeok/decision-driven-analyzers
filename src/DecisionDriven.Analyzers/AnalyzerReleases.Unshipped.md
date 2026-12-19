@@ -34,3 +34,4 @@ DD0020 | DecisionDriven | Error | Dynamically bound code in a layered project, [
 DD0022 | DecisionDriven | Error | Namespace does not match the file's folder, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0022.md)
 DD0023 | DecisionDriven | Error | Namespaces reference each other in a cycle, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0023.md)
 DD0024 | DecisionDriven | Error | Act changes something it does not return, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0024.md)
+DD0025 | DecisionDriven | Error | Act does not say how it ended, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0025.md)

@@ -81,6 +81,9 @@ internal static class DiagnosticIds
     /// <summary>An act that changes something it does not return.</summary>
     internal const string UnreturnedChange = "DD0024";
 
+    /// <summary>An act that writes or throws and does not say how it ended.</summary>
+    internal const string UnstatedOutcome = "DD0025";
+
     /// <summary>
     /// Every id family this package ships, longest first.
     /// </summary>

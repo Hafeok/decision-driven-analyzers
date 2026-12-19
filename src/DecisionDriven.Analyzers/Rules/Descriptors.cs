@@ -263,6 +263,18 @@ internal static class Descriptors
             + "nothing about which part depends on which.");
 
     /// <summary>
+    /// <c>Acts.ActStatesItsOutcome</c>. Tier 1: one return type, compared with the types the
+    /// assembly declared.
+    /// </summary>
+    internal static readonly DiagnosticDescriptor UnstatedOutcome = Rule(
+        DiagnosticIds.UnstatedOutcome,
+        "Act does not say how it ended",
+        "{0}. Decide: {1} | " + ExceptionPath + ". " + Guard,
+        "An act ends in one of three ways: it succeeded, it was refused, or it failed. A bare value, "
+            + "a bool, a null or an exception leaves every caller to work out which, and each works "
+            + "it out differently.");
+
+    /// <summary>
     /// <c>Acts.ActReturnsWhatItChanged</c>. Tier 1: one method body and one signature, and the
     /// question has one answer.
     /// </summary>
@@ -304,7 +316,8 @@ internal static class Descriptors
         DynamicBinding,
         NamespaceFolder,
         NamespaceCycle,
-        UnreturnedChange);
+        UnreturnedChange,
+        UnstatedOutcome);
 
     /// <summary>
     /// One descriptor, at the severity its tier declares.
