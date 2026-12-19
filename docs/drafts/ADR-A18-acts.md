@@ -49,7 +49,7 @@ the code it cannot see.
 | Id | Tier | Reports |
 | --- | --- | --- |
 | DD0024 | 1 | An act that changes something it does not return: a write through a parameter, an `out` or `ref` parameter, or a write to its own state from a method returning `void`, `Task` or `ValueTask` |
-| DD0025 | 1 | An act that writes or throws and does not return a declared result type |
+| DD0025 | 1 | An act that throws, or writes and returns a value, and does not return a declared result type |
 | DD0026 | 2 | An act, or a type's acts together, writing more than one thing |
 | DD0027 | 2 | A domain act carrying observability or tolerance inline, and a concern that writes a domain thing |
 | DD0028 | 2 | A write to anything but the transaction's own store between its start and its commit |

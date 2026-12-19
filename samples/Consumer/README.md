@@ -51,7 +51,8 @@ Two violations are not source files, because of what they are about:
   with two decisions claiming one key, added to that project's `AdditionalFiles` under the define.
 
 `_Acts.cs` is not a violation either: it declares `Sample.Layer2.Violations.Orders` to hold acts, which
-is what makes the act rules run on the files in `Violations/Orders/`.
+is what makes the act rules run on the files in `Violations/Orders/`. It also declares the result type an
+act returns, which is what makes DD0025 run.
 
 `_Model.cs` is not a violation: it declares the `[DomainModel]` namespace the model-surface
 violations need, and `Model/Stores/_Stores.cs` is the sub-namespace that declaration leaves out.

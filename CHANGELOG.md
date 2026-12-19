@@ -13,6 +13,15 @@ consumer that builds with warnings as errors, and are recorded as such.
 
 ### Added
 
+- **`DD0025`**, tier 1: an act states its outcome. In a namespace declared with `[Acts]`, an act
+  that throws, in its own body or in a private method it calls, or that writes and returns a
+  value, returns a type declared with `[ActResult]`: directly, as the `T` of `Task<T>` or
+  `ValueTask<T>`, or as a type deriving from or implementing a declared one. A rethrow is not
+  reported, and neither is a throw of `ArgumentException` or a type derived from it,
+  `UnreachableException`, `NotImplementedException` or `NotSupportedException`. An act that writes
+  and returns nothing is `DD0024`'s finding and is not reported twice. Silent until the assembly
+  declares an `[ActResult]`, so it reports nothing on upgrade (`Acts.ActStatesItsOutcome`;
+  [#147](https://github.com/Hafeok/decision-driven-analyzers/issues/147)).
 - **`DD0024`**, tier 1: an act returns what it changed. In a namespace declared with `[Acts]`, an
   ordinary non-private method is reported for an `out` or `ref` parameter, for a write through a
   parameter (an assignment, an increment, a `ref` argument or a call that changes a framework

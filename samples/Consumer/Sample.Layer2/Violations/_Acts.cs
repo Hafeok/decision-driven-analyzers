@@ -6,4 +6,8 @@
 //
 // This file declares no namespace and no type, so DD0022 has nothing to report on it.
 [assembly: global::DecisionDriven.Acts("Sample.Layer2.Violations.Orders", typeof(global::DecisionDriven.Ledger.DddAnalyzers.Acts.ActsAreDeclared))]
+
+// The type an act returns to say how it ended (Acts.ActResultIsDeclared). DD0025 is silent until
+// one is declared. It is declared in Violations/Orders/DD0025.cs.
+[assembly: global::DecisionDriven.ActResult(typeof(global::Sample.Layer2.Violations.Orders.Outcome<>), typeof(global::DecisionDriven.Ledger.DddAnalyzers.Acts.ActResultIsDeclared))]
 #endif
