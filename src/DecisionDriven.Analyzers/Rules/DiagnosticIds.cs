@@ -90,6 +90,9 @@ internal static class DiagnosticIds
     /// <summary>An act that writes a thing and carries observability or tolerance inline.</summary>
     internal const string InlineConcern = "DD0027";
 
+    /// <summary>A write inside a transaction to anything but the transaction's own store.</summary>
+    internal const string TransactionReach = "DD0028";
+
     /// <summary>
     /// Every id family this package ships, longest first.
     /// </summary>
