@@ -131,6 +131,34 @@ public sealed class UnstatedOutcomeTests
     }
 
     [Fact]
+    public void A_method_that_calls_itself_and_its_helpers_from_many_places_is_summarised_in_bounded_space()
+    {
+        // A recursive-descent shape: a method that calls itself from forty places, and a chain of
+        // helpers each calling the next twice. Carried up once per path this is 2^40 throws.
+        System.Text.StringBuilder source = new System.Text.StringBuilder(
+            "public sealed class PlaceOrder { public int Handle() { Walk(3); H0(); return 1; } private void Walk(int left) { ");
+
+        for (int i = 0; i < 40; i++)
+        {
+            source.Append("if (left == ").Append(i).Append(") { Walk(left - 1); } ");
+        }
+
+        source.Append("throw new System.InvalidOperationException(); } ");
+
+        for (int i = 0; i < 40; i++)
+        {
+            source.Append("private void H").Append(i).Append("() { H").Append(i + 1).Append("(); H").Append(i + 1).Append("(); } ");
+        }
+
+        source.Append("private void H40() { throw new System.TimeoutException(); } }");
+
+        // One finding for the act, at its first throw.
+        Diagnostic diagnostic = Assert.Single(Run(source.ToString()));
+
+        Assert.Contains("throws 'InvalidOperationException', in 'Walk'", diagnostic.GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_read_is_not_reported()
     {
         Assert.Empty(Run(
