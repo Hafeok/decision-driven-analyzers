@@ -34,6 +34,12 @@ internal static class Program
             return Facts.FactsCommand.Start(args.Skip(1).ToArray());
         }
 
+        // Acts.ActsAreProposedFromWhatWasBuilt: the acts command, with its own arguments.
+        if (args.Length > 0 && args[0] == "acts")
+        {
+            return Acts.ActsCommand.Start(args.Skip(1).ToArray());
+        }
+
         (Options? options, string? error) = Options.Parse(args);
 
         if (options is null)

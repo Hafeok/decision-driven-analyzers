@@ -35,6 +35,14 @@ consumer that builds with warnings as errors, and are recorded as such.
   counts interfaces with one implementation or one caller (`MeasuredRules.SeamExcessIsMeasured`,
   `UncutInterfacesAreMeasured`;
   [#165](https://github.com/Hafeok/decision-driven-analyzers/issues/165)).
+- **Acts one method at a time, and a command that proposes them.** A list of acts (`ddacts 1`,
+  an `AdditionalFile` marked `DdActs`) names acts by documentation id, beside the namespaces
+  `[Acts]` names. It declares them only when it cites a decision. `decisiondriven-report acts`
+  reads built assemblies and writes a proposed list for each: the methods that reach a write
+  outside the process and stand on a boundary, within one contract of the write unless `--within`
+  says otherwise; a method further away is written as a comment. A proposal cites no decision, so
+  it changes no build (`Acts.ActsAreListed`, `ActsAreProposedFromWhatWasBuilt`;
+  [#167](https://github.com/Hafeok/decision-driven-analyzers/issues/167)).
 - Three corrections to the act rules, from declaring acts across a whole solution. A method that
   returns `bool` returns its `out` parameters with it, so `TryRead(key, out value)` is no longer
   DD0024; a `ref` parameter and a write through an argument still are. A type nested in another

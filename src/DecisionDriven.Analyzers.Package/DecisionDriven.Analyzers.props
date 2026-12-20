@@ -101,6 +101,12 @@
       rules to report (MeasuredRules.FactsArriveAsAnAdditionalFile). See docs/rules/facts-input.md.
     -->
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="DdFacts" />
+
+    <!--
+      DdActs marks a list of acts: the methods an assembly declares to be its acts, one by one
+      (Acts.ActsAreListed). See docs/rules/acts-input.md.
+    -->
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="DdActs" />
   </ItemGroup>
 
 </Project>

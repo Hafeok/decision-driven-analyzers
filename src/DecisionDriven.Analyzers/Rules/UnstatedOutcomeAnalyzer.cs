@@ -50,7 +50,7 @@ public sealed class UnstatedOutcomeAnalyzer : DiagnosticAnalyzer
 
         context.RegisterCompilationStartAction(start =>
         {
-            ActNamespaces acts = ActNamespaces.Read(start.Compilation);
+            ActNamespaces acts = ActNamespaces.Read(start.Compilation, start.Options, start.CancellationToken);
             ActResults results = ActResults.Read(start.Compilation);
 
             // Acts.ActsAreDeclared and Acts.ActStatesItsOutcome: no acts, or no declared result to
