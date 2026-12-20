@@ -22,9 +22,21 @@ internal static class ActsCommand
 {
     internal const string Usage =
         "usage: decisiondriven-report acts --assembly <file-or-directory> [--assembly ...] [--out <directory>]\n"
+        + "                                  [--within <contracts>]\n"
         + "\n"
         + "  --assembly  a built assembly, or a directory whose *.dll are read; repeat for more\n"
-        + "  --out       the directory the lists are written to, one <assembly>.ddacts each (default: artifacts/acts)\n";
+        + "  --out       the directory the lists are written to, one <assembly>.ddacts each (default: artifacts/acts)\n"
+        + "  --within    how many contracts may stand between an act and its nearest write (default: 1);\n"
+        + "              a method further away is written as a comment\n";
+
+    /// <summary>
+    /// How far from its write a method may be and still be proposed, unless the command line says.
+    /// </summary>
+    /// <remarks>
+    /// One contract is the method that hands a thing to a store. Further away, the write belongs to
+    /// an act the method calls, and where every service is behind a contract that is most methods.
+    /// </remarks>
+    internal const int DefaultWithin = 1;
 
     internal static int Start(IReadOnlyList<string> args) => Run(args, Console.Out, Console.Error);
 
@@ -32,6 +44,7 @@ internal static class ActsCommand
     {
         List<string> inputs = new List<string>();
         string outDirectory = Path.Combine("artifacts", "acts");
+        int within = DefaultWithin;
 
         for (int i = 0; i < args.Count; i++)
         {
@@ -41,7 +54,7 @@ internal static class ActsCommand
                 return 0;
             }
 
-            if (i + 1 >= args.Count || args[i] is not ("--assembly" or "--out"))
+            if (i + 1 >= args.Count || args[i] is not ("--assembly" or "--out" or "--within"))
             {
                 errors.WriteLine(i + 1 >= args.Count ? args[i] + " needs a value." : "Unknown option: " + args[i]);
                 errors.Write(Usage);
@@ -52,9 +65,15 @@ internal static class ActsCommand
             {
                 inputs.Add(args[++i]);
             }
-            else
+            else if (args[i] == "--out")
             {
                 outDirectory = args[++i];
+            }
+            else if (!int.TryParse(args[++i], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out within))
+            {
+                errors.WriteLine("--within needs a whole number, and got " + args[i] + ".");
+                errors.Write(Usage);
+                return 2;
             }
         }
 
@@ -96,12 +115,17 @@ internal static class ActsCommand
 
             foreach (IGrouping<string, ActProposal.Proposed> group in reading.Acts.GroupBy(act => act.Assembly, StringComparer.Ordinal))
             {
-                File.WriteAllText(Path.Combine(outDirectory, group.Key + ".ddacts"), Render(group.Key, group.ToList()));
+                File.WriteAllText(Path.Combine(outDirectory, group.Key + ".ddacts"), Render(group.Key, group.ToList(), within));
             }
 
+            int near = reading.Acts.Count(act => act.Contracts <= within);
+            string contracts = within.ToString(System.Globalization.CultureInfo.InvariantCulture) + (within == 1 ? " contract" : " contracts");
+
             output.WriteLine(
-                reading.Acts.Count + " acts proposed of " + reading.Candidates + " methods in " + assemblies.Count
-                + " assemblies; " + reading.ReachAWrite + " reach a write outside the process. Lists in " + outDirectory + ".");
+                near + " acts proposed of " + reading.Candidates + " methods in " + assemblies.Count
+                + " assemblies; " + (reading.Acts.Count - near) + " more are on a boundary and further than " + contracts
+                + " from a write, and are left as comments; " + reading.ReachAWrite
+                + " reach a write outside the process. Lists in " + outDirectory + ".");
 
             return 0;
         }
@@ -115,20 +139,24 @@ internal static class ActsCommand
     }
 
     /// <summary>A list as it is written: a proposal, with no decision line.</summary>
-    internal static string Render(string assembly, IReadOnlyList<ActProposal.Proposed> acts)
+    internal static string Render(string assembly, IReadOnlyList<ActProposal.Proposed> acts, int within)
     {
         StringBuilder text = new StringBuilder()
             .Append(ActList.Header).Append('\n')
             .Append("# The acts proposed for ").Append(assembly).Append(", from what was built.\n")
             .Append("# A proposal: it declares nothing until a person adds the line\n")
             .Append("#   ").Append(ActList.DecisionPrefix).Append("<Set>.<Key>\n")
-            .Append("# naming the decision that says these are the acts. Strike what is not an act first.\n");
+            .Append("# naming the decision that says these are the acts. Strike what is not an act first.\n")
+            .Append("# A commented method reaches a write only through more than ")
+            .Append(within.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Append(within == 1 ? " contract" : " contracts")
+            .Append(": uncomment it if the write is its own.\n");
 
         foreach (ActProposal.Proposed act in acts)
         {
             foreach (string id in act.Ids)
             {
-                text.Append(id).Append('\t').Append(act.Boundary).Append("; writes ").Append(string.Join(", ", act.Writes));
+                text.Append(act.Contracts > within ? "# " : string.Empty).Append(id).Append('\t').Append(act.Boundary).Append("; writes ").Append(string.Join(", ", act.Writes));
 
                 if (act.Contracts > 0)
                 {

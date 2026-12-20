@@ -22,6 +22,8 @@ public sealed class ActProposalTests
         + "    public string Load(string name) => System.IO.File.ReadAllText(name);\n"
         + "    public int Size(string name) => name.Length;\n"
         + "  }\n"
+        + "  public interface IRelay { void Pass(string name); }\n"
+        + "  public sealed class Relay : IRelay { private readonly IStore store; public Relay(IStore store) { this.store = store; } public void Pass(string name) => store.Save(name); }\n"
         + "  public static class Remote {\n"
         + "    public static System.Threading.Tasks.Task<string> Fetch(System.Net.Http.HttpClient client) => client.GetStringAsync(\"http://x\");\n"
         + "    public static System.Threading.Tasks.Task Ask(System.Net.Http.HttpClient client) =>\n"
@@ -42,6 +44,7 @@ public sealed class ActProposalTests
         + "    public void Handle(string name, int times) { Step(name); }\n"
         + "    internal void Step(string name) { store.Save(name); }\n"
         + "    public string Show(string name) => store.Load(name);\n"
+        + "    public void Far(Fix.Store.IRelay relay, string name) => relay.Pass(name);\n"
         + "    private void Hidden(string name) { store.Save(name); }\n"
         + "  }\n"
         + "  public sealed class Wiring {\n"
@@ -63,13 +66,14 @@ public sealed class ActProposalTests
                 "M:Fix.Service.Handler.Handle(System.String)",
                 "M:Fix.Service.Handler.Handle(System.String,System.Int32)",
                 "M:Fix.Store.FileStore.Save(System.String)",
+                "M:Fix.Store.Relay.Pass(System.String)",
                 "M:Fix.Store.Remote.Each(System.Collections.Generic.List{System.String})",
                 "M:Fix.Store.Remote.Forget(System.String)",
                 "M:Fix.Store.Remote.Tell(System.Net.Http.HttpClient)",
             },
             proposed.Keys.OrderBy(id => id, StringComparer.Ordinal));
 
-        Assert.StartsWith("6 acts proposed of ", output, StringComparison.Ordinal);
+        Assert.StartsWith("7 acts proposed of ", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -96,10 +100,38 @@ public sealed class ActProposalTests
 
         Assert.NotNull(list);
         Assert.Null(list!.Decision);
-        Assert.Equal(4, list.Methods.Count);
+        Assert.Equal(5, list.Methods.Count);
 
         // The line a person adds is the only thing between the proposal and a declaration.
         Assert.Equal("Design.Acts", ActList.Parse(text + "decision Design.Acts\n")!.Decision);
+    }
+
+    [Fact]
+    public void A_method_further_than_one_contract_from_its_write_is_left_as_a_comment()
+    {
+        using Scratch scratch = new Scratch();
+        Dictionary<string, string> proposed = Propose(scratch, out string output);
+
+        // Far calls IRelay.Pass, whose implementation calls IStore.Save, whose implementation writes.
+        Assert.DoesNotContain("M:Fix.Service.Handler.Far(Fix.Store.IRelay,System.String)", proposed.Keys);
+        Assert.Contains(
+            "# M:Fix.Service.Handler.Far(Fix.Store.IRelay,System.String)\tnothing that was read calls it; writes the file system; through 2 contracts",
+            File.ReadAllLines(scratch.PathOf("out/Fix.Service.ddacts")));
+        Assert.Contains("; 1 more are on a boundary and further than 1 contract from a write, and are left as comments; ", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void How_far_is_a_setting()
+    {
+        using Scratch scratch = new Scratch();
+
+        Assert.Contains("M:Fix.Service.Handler.Far(Fix.Store.IRelay,System.String)", Propose(scratch, out _, "--within", "2").Keys);
+
+        Dictionary<string, string> direct = Propose(scratch, out _, "--within", "0");
+        Assert.Contains("M:Fix.Store.FileStore.Save(System.String)", direct.Keys);
+        Assert.DoesNotContain("M:Fix.Service.Handler.Handle(System.String)", direct.Keys);
+
+        Assert.Equal(2, ActsCommand.Run(new[] { "--assembly", scratch.PathOf("bin"), "--within", "near" }, TextWriter.Null, TextWriter.Null));
     }
 
     [Fact]
@@ -112,14 +144,23 @@ public sealed class ActProposalTests
         Assert.Equal(1, ActsCommand.Run(new[] { "--assembly", scratch.PathOf("nothing-here") }, TextWriter.Null, TextWriter.Null));
     }
 
-    private static Dictionary<string, string> Propose(Scratch scratch, out string output)
+    private static Dictionary<string, string> Propose(Scratch scratch, out string output, params string[] more)
     {
         string bin = scratch.PathOf("bin");
-        string store = Build.Assembly(bin, "Fix.Store", new Dictionary<string, string> { [scratch.PathOf("Store.cs")] = Store });
-        Build.Assembly(bin, "Fix.Service", new Dictionary<string, string> { [scratch.PathOf("Service.cs")] = Service }, new[] { store });
+
+        if (!Directory.Exists(bin))
+        {
+            string store = Build.Assembly(bin, "Fix.Store", new Dictionary<string, string> { [scratch.PathOf("Store.cs")] = Store });
+            Build.Assembly(bin, "Fix.Service", new Dictionary<string, string> { [scratch.PathOf("Service.cs")] = Service }, new[] { store });
+        }
+
+        if (Directory.Exists(scratch.PathOf("out")))
+        {
+            Directory.Delete(scratch.PathOf("out"), recursive: true);
+        }
 
         StringWriter written = new StringWriter();
-        Assert.Equal(0, ActsCommand.Run(new[] { "--assembly", bin, "--out", scratch.PathOf("out") }, written, TextWriter.Null));
+        Assert.Equal(0, ActsCommand.Run(new[] { "--assembly", bin, "--out", scratch.PathOf("out") }.Concat(more).ToArray(), written, TextWriter.Null));
         output = written.ToString();
 
         Dictionary<string, string> proposed = new Dictionary<string, string>(StringComparer.Ordinal);

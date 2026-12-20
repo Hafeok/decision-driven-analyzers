@@ -50,7 +50,7 @@ neither has no acts, and every act rule is silent in it.
 ## Proposing a list
 
 ```
-decisiondriven-report acts --assembly <file-or-directory> [--assembly ...] [--out <directory>]
+decisiondriven-report acts --assembly <file-or-directory> [--assembly ...] [--out <directory>] [--within <contracts>]
 ```
 
 It reads built assemblies, as the facts command does, and writes `<assembly>.ddacts` for every
@@ -78,8 +78,14 @@ A write outside the process is a closed list of framework calls:
 
 Each line of a proposed list carries its reason as the note: the boundary, what it reaches, and
 how many contracts stand between the method and the nearest write. `through 1 contract` is a
-method that hands something to a store. A method several contracts away reaches a write only
-through other acts, and where every service is behind a contract most methods do.
+method that hands something to a store.
+
+**A method more than one contract from its write is written as a comment.** It reaches a write
+only through another act, and where every service is behind a contract most methods do: across
+six real solutions the share of methods on a boundary that reach a write ran from 4% to 33%, and
+within one contract from 2% to 28%. The comment stays in the list so a person can uncomment the
+one whose write is its own. `--within` sets the distance for a solution where one is wrong:
+`--within 0` proposes only methods that write directly, `--within 2` reaches one service further.
 
 ## What a proposal gets wrong
 
