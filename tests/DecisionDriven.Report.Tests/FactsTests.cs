@@ -37,7 +37,7 @@ public sealed class FactsTests
         using Scratch scratch = new Scratch();
         FactsFile facts = Write(scratch, out _);
 
-        MeasureFact store = Assert.Single(facts.Measures, m => m.Assembly == "Fix.Store");
+        MeasureFact store = Assert.Single(facts.Measures, m => m.Measure == "seam.unused-members" && m.Assembly == "Fix.Store");
 
         // IStore has four members, because the two Write overloads are one. Read and Write are
         // called from the other assembly. IUncalled's two members are unknown, not unused.
@@ -45,7 +45,7 @@ public sealed class FactsTests
 
         Assert.Equal(
             new[] { "E:Fix.Store.IStore.Changed", "P:Fix.Store.IStore.Count" },
-            facts.Sites.Select(site => site.Symbol).OrderBy(id => id, StringComparer.Ordinal));
+            facts.Sites.Where(site => site.Measure == "seam.unused-members").Select(site => site.Symbol).OrderBy(id => id, StringComparer.Ordinal));
 
         SiteFact count = Assert.Single(facts.Sites, site => site.Symbol == "P:Fix.Store.IStore.Count");
         Assert.Equal(
@@ -55,7 +55,7 @@ public sealed class FactsTests
 
         // An assembly with no interface still gets its record: no facts and a value of nothing are
         // different things to DD0031.
-        MeasureFact service = Assert.Single(facts.Measures, m => m.Assembly == "Fix.Service");
+        MeasureFact service = Assert.Single(facts.Measures, m => m.Measure == "seam.unused-members" && m.Assembly == "Fix.Service");
         Assert.Equal((0, 0, 0), (service.Sites, service.Opportunities, service.Unknown));
     }
 
@@ -72,7 +72,10 @@ public sealed class FactsTests
         HashSet<string?> ids = new HashSet<string?>(
             compilation.GetTypeByMetadataName("Fix.Store.IStore")!.GetMembers().Select(member => member.GetDocumentationCommentId()));
 
-        Assert.All(facts.Sites, site => Assert.Contains(site.Symbol, ids));
+        Assert.All(facts.Sites.Where(site => site.Measure == "seam.unused-members"), site => Assert.Contains(site.Symbol, ids));
+
+        // The seam measures report at the interface itself.
+        Assert.All(facts.Sites.Where(site => site.Measure != "seam.unused-members"), site => Assert.Equal("T:Fix.Store.IStore", site.Symbol));
     }
 
     [Fact]

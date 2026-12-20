@@ -71,6 +71,10 @@ internal static class DocumentationIds
     internal static string Event(MetadataReader reader, TypeDefinitionHandle declaring, EventDefinitionHandle handle) =>
         "E:" + TypeNames.Of(reader, declaring, '.') + "." + MemberName(reader.GetString(reader.GetEventDefinition(handle).Name));
 
+    /// <summary>A method's parameter types, in documentation-id form.</summary>
+    internal static System.Collections.Immutable.ImmutableArray<string> ParameterTypes(MetadataReader reader, MethodDefinitionHandle handle) =>
+        reader.GetMethodDefinition(handle).DecodeSignature(Provider.Instance, genericContext: null).ParameterTypes;
+
     /// <summary>A namespace, which is what a <c>[DomainModel]</c> citation is about.</summary>
     internal static string Namespace(string name) => "N:" + name;
 
