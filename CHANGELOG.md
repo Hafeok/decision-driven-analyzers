@@ -28,6 +28,10 @@ consumer that builds with warnings as errors, and are recorded as such.
   `SeverityComesFromTheTolerance`, `NewSitesAreErrorsOverTolerance`, `MissingFactsAreSaid`,
   `MeasuredRulesTakeTheDecisionQuestion`;
   [#157](https://github.com/Hafeok/decision-driven-analyzers/issues/157)).
+- The act rules no longer run out of memory on a type whose private methods call themselves or
+  each other from many places. What a helper throws, writes or carries inline is counted for its
+  caller once per kind and not once per path to it
+  ([#161](https://github.com/Hafeok/decision-driven-analyzers/issues/161)).
 - **`decisiondriven-report facts`** writes the facts file the measured rules read, from built
   assemblies and their portable PDBs: the source checksums are the ones the compiler recorded, so
   nothing is hashed, built or run. `--baseline` takes an earlier facts file and marks each site

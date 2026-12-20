@@ -180,9 +180,25 @@ internal sealed class ActBodies
             summary.Throws.Add(new Thrown(ThrownType(thrown), thrown.Syntax.GetLocation(), string.Empty));
         }
 
+        // What a helper contributes is carried up once per kind, not once per path to it. Helpers
+        // that call each other, each from several places, otherwise hand the same throw or the
+        // same write up along every path, and the number of paths doubles with each level.
+        HashSet<ITypeSymbol?> carriedThrows = new HashSet<ITypeSymbol?>(SymbolEqualityComparer.Default);
+        HashSet<bool> carriedConcerns = new HashSet<bool>();
+        HashSet<(ITypeSymbol? Type, ActWrites.Root Root, int Ordinal, Scope? Scope, ITypeSymbol? Store)> carriedThings =
+            new HashSet<(ITypeSymbol?, ActWrites.Root, int, Scope?, ITypeSymbol?)>(CarriedThings.Instance);
+
         foreach (Call call in found.Calls)
         {
             Summary callee = Summarise(call.Callee, summaries);
+
+            // A method that calls itself, or one further up that is still being summarised and
+            // calls back down: what it has so far is already on its way up by another route.
+            if (ReferenceEquals(callee, summary))
+            {
+                continue;
+            }
+
             string helper = $", in '{call.Callee.Name}'";
 
             if (call.OnThis && callee.Own is { } own)
@@ -198,15 +214,20 @@ internal sealed class ActBodies
                 }
             }
 
-            // A copy: a method that calls itself is its own callee, and is being added to.
-            foreach (Thrown thrown in callee.Throws.ToArray())
+            foreach (Thrown thrown in callee.Throws)
             {
-                summary.Throws.Add(new Thrown(thrown.Exception, call.Location, helper));
+                if (carriedThrows.Add(thrown.Exception))
+                {
+                    summary.Throws.Add(new Thrown(thrown.Exception, call.Location, helper));
+                }
             }
 
-            foreach (Concern concern in callee.Concerns.ToArray())
+            foreach (Concern concern in callee.Concerns)
             {
-                summary.Concerns.Add(new Concern(concern.IsTolerance, new Found(call.Location, concern.Site.Verb, helper)));
+                if (carriedConcerns.Add(concern.IsTolerance))
+                {
+                    summary.Concerns.Add(new Concern(concern.IsTolerance, new Found(call.Location, concern.Site.Verb, helper)));
+                }
             }
 
             if (callee.Named is { } named)
@@ -216,7 +237,7 @@ internal sealed class ActBodies
 
             Scope? around = found.ScopeAt(call.Location);
 
-            foreach (Thing thing in callee.Things.ToArray())
+            foreach (Thing thing in callee.Things)
             {
                 int ordinal = -1;
 
@@ -229,7 +250,7 @@ internal sealed class ActBodies
                     _ => call.PassedOn(thing.Ordinal, out ordinal),
                 };
 
-                if (counts)
+                if (counts && carriedThings.Add((thing.Type, thing.Root, ordinal, thing.Scope ?? around, thing.Store)))
                 {
                     summary.Things.Add(new Thing(
                         thing.Type,
@@ -243,6 +264,24 @@ internal sealed class ActBodies
         }
 
         return summary;
+    }
+
+    /// <summary>One thing carried up from a helper: the same type, held the same way, in the same transaction.</summary>
+    private sealed class CarriedThings : IEqualityComparer<(ITypeSymbol? Type, ActWrites.Root Root, int Ordinal, Scope? Scope, ITypeSymbol? Store)>
+    {
+        internal static readonly CarriedThings Instance = new CarriedThings();
+
+        public bool Equals(
+            (ITypeSymbol? Type, ActWrites.Root Root, int Ordinal, Scope? Scope, ITypeSymbol? Store) x,
+            (ITypeSymbol? Type, ActWrites.Root Root, int Ordinal, Scope? Scope, ITypeSymbol? Store) y) =>
+            SymbolEqualityComparer.Default.Equals(x.Type, y.Type)
+            && x.Root == y.Root
+            && x.Ordinal == y.Ordinal
+            && ReferenceEquals(x.Scope, y.Scope)
+            && SymbolEqualityComparer.Default.Equals(x.Store, y.Store);
+
+        public int GetHashCode((ITypeSymbol? Type, ActWrites.Root Root, int Ordinal, Scope? Scope, ITypeSymbol? Store) obj) =>
+            SymbolEqualityComparer.Default.GetHashCode(obj.Type) ^ ((int)obj.Root * 397) ^ obj.Ordinal;
     }
 
     /// <summary>
