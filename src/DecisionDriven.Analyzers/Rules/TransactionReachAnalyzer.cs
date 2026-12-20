@@ -35,7 +35,7 @@ public sealed class TransactionReachAnalyzer : DiagnosticAnalyzer
 
         context.RegisterCompilationStartAction(start =>
         {
-            ActNamespaces acts = ActNamespaces.Read(start.Compilation);
+            ActNamespaces acts = ActNamespaces.Read(start.Compilation, start.Options, start.CancellationToken);
 
             // Acts.ActsAreDeclared: an assembly that declared no acts has none.
             if (acts.None)

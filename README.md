@@ -246,6 +246,13 @@ tolerance on it. See
 decisiondriven-report facts --assembly <bin-dir> --out artifacts/decision-driven.ddfacts
 ```
 
+It also proposes which methods are acts, for a person to read and declare. See
+[`docs/rules/acts-input.md`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/acts-input.md).
+
+```
+decisiondriven-report acts --assembly <bin-dir> --out artifacts/acts
+```
+
 ## Diagnostics
 
 Every message has the same shape:

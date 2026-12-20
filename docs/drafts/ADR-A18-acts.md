@@ -79,6 +79,22 @@ sent afterwards, and a compensating act, which is a new act with its own result 
 **Validation and authorisation are the act's own refusal.** They read and decide whether the act
 proceeds. They are not a concern around the act, and DD0027 does not report them.
 
+**Acts are also listed one method at a time, and the list can be proposed.** A namespace holds
+acts and the mechanism they are written with side by side: the buffer, the cursor, the builder.
+Declaring a namespace asks all of them to return what they changed, and across a real solution
+most of what was reported was mechanism. Whether a method is an act is a property of the method.
+Work is handed to it from outside, and it changes something that outlives the call. Both can be
+read from what was built: a method on a boundary (called from another assembly, implementing a
+contract, handed over as a delegate, or called by nothing that was read) that reaches a write
+outside the process. `decisiondriven-report acts` proposes those, as a list of documentation ids.
+A list cites a decision before it declares anything, so the proposal changes no build, and the
+person who adds the line has read what it names.
+
+The reading errs in two known directions. A call through a contract reaches every implementation
+that was read, so a method that only reads through a contract is proposed when some
+implementation of that member writes. And the writes are a closed list of framework calls, so a
+write through a library this does not know is missed. Both are why the output is a proposal.
+
 ## Alternatives considered
 
 - **Infer acts from names** (`*Handler`, `*Service`). Rejected: a naming convention is a decision
