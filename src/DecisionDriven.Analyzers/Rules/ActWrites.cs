@@ -224,7 +224,8 @@ internal static class ActWrites
     private static Write? Reached(IOperation reference, IOperation operation, bool viaMember, string? called = null)
     {
         string? outermost = null;
-        ITypeSymbol? thing = null;
+        ITypeSymbol? held = null;
+        int steps = 0;
         IOperation current = reference;
 
         while (true)
@@ -233,7 +234,8 @@ internal static class ActWrites
             {
                 case IFieldReferenceOperation { Field: { IsStatic: false } field, Instance: { } instance }:
                     outermost ??= field.Name;
-                    thing ??= instance.Type;
+                    held = field.Type;
+                    steps++;
                     viaMember = true;
                     current = instance;
                     continue;
@@ -241,12 +243,8 @@ internal static class ActWrites
                 case IPropertyReferenceOperation { Property: { IsStatic: false } property, Instance: { } instance }:
                     outermost ??= property.IsIndexer ? "this[]" : property.Name;
 
-                    // order.Lines[0] = x writes the order, not the list.
-                    if (!property.IsIndexer)
-                    {
-                        thing ??= instance.Type;
-                    }
-
+                    held = property.Type;
+                    steps++;
                     viaMember = true;
                     current = instance;
                     continue;
@@ -281,16 +279,47 @@ internal static class ActWrites
         switch (current)
         {
             case IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }:
-                return new Write(Root.OwnState, null, member, called is not null, operation, thing ?? current.Type);
+                // Acts.ActWritesOneThing: the thing is what the act holds. A field of its own
+                // instance that is a type somebody wrote is a thing of its own; a counter, a flag
+                // or a framework collection kept in a field is part of the instance.
+                bool through = steps > 1 || (steps == 1 && called is not null);
+                return new Write(
+                    Root.OwnState,
+                    null,
+                    member,
+                    called is not null,
+                    operation,
+                    through && held is not null && IsWritten(held) ? held : current.Type);
 
             // A struct passed by value is a copy: writing it changes nothing the caller holds.
             case IParameterReferenceOperation { Parameter: { } parameter }
                 when !(parameter.Type.IsValueType && parameter.RefKind == RefKind.None):
-                return new Write(Root.Parameter, parameter, member, called is not null, operation, thing ?? parameter.Type);
+                // What was handed in is the thing, however deep inside it the write lands:
+                // context.Response.Headers and context.Response.StatusCode are both the context.
+                return new Write(Root.Parameter, parameter, member, called is not null, operation, parameter.Type);
 
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// A type somebody wrote, as against one the framework supplies: not an array, a type
+    /// parameter or anything under <c>System</c> or <c>Microsoft</c>.
+    /// </summary>
+    private static bool IsWritten(ITypeSymbol type)
+    {
+        if (type is not INamedTypeSymbol || type.SpecialType != SpecialType.None)
+        {
+            return false;
+        }
+
+        string ns = type.OriginalDefinition.ContainingNamespace?.ToDisplayString() ?? string.Empty;
+
+        return !(ns.Equals("System", StringComparison.Ordinal)
+            || ns.StartsWith("System.", StringComparison.Ordinal)
+            || ns.Equals("Microsoft", StringComparison.Ordinal)
+            || ns.StartsWith("Microsoft.", StringComparison.Ordinal));
     }
 
     /// <summary>

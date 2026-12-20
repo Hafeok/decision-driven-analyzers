@@ -41,6 +41,6 @@ internal sealed class ActNamespaces
         method.MethodKind == MethodKind.Ordinary
         && method.DeclaredAccessibility != Accessibility.Private
         && !method.IsImplicitlyDeclared
-        && method.ContainingType is { } type
+        && method.ContainingType is { ContainingType: null } type
         && Holds(type);
 }
