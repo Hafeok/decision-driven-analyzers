@@ -27,8 +27,16 @@ namespace DecisionDriven.Report.Acts;
 /// </remarks>
 internal static class ActProposal
 {
-    /// <summary>A proposed act: every overload's documentation id, why it is on a boundary, and what it reaches.</summary>
-    internal sealed record Proposed(string Assembly, IReadOnlyList<string> Ids, string Boundary, IReadOnlyList<string> Writes);
+    /// <summary>
+    /// A proposed act: every overload's documentation id, why it is on a boundary, what it reaches,
+    /// and how many contracts stand between it and the nearest write.
+    /// </summary>
+    /// <remarks>
+    /// The count is what tells the method that hands a thing to a store from the one that calls a
+    /// service that calls a service that logs to a file. Where every service is behind a contract,
+    /// nearly everything reaches a write somewhere, and only the near ones are the method's own.
+    /// </remarks>
+    internal sealed record Proposed(string Assembly, IReadOnlyList<string> Ids, string Boundary, IReadOnlyList<string> Writes, int Contracts);
 
     /// <summary>What was read, for the summary line.</summary>
     internal sealed record Reading(IReadOnlyList<Proposed> Acts, int Candidates, int ReachAWrite);
@@ -132,6 +140,8 @@ internal static class ActProposal
         Dictionary<Key, HashSet<Key>> callers = new Dictionary<Key, HashSet<Key>>();
         Dictionary<Key, SortedSet<string>> reach = new Dictionary<Key, SortedSet<string>>();
         HashSet<Key> handedOver = new HashSet<Key>();
+        HashSet<(Key Contract, Key Implementation)> crossings = new HashSet<(Key, Key)>();
+        Dictionary<Key, int> distance = new Dictionary<Key, int>();
 
         void Edge(Key from, Key to)
         {
@@ -155,6 +165,7 @@ internal static class ActProposal
                 foreach (Key implementation in pair.Value)
                 {
                     Edge(pair.Key, implementation);
+                    crossings.Add((pair.Key, implementation));
                 }
             }
         }
@@ -193,6 +204,7 @@ internal static class ActProposal
                             }
 
                             kinds.Add(kind);
+                            distance[owner] = 0;
                         }
 
                         continue;
@@ -238,7 +250,16 @@ internal static class ActProposal
                 int before = kinds.Count;
                 kinds.UnionWith(reach[current]);
 
-                if (kinds.Count > before)
+                // A step from a contract's member to an implementation of it crosses one contract.
+                int through = distance[current] + (crossings.Contains((caller, current)) ? 1 : 0);
+                bool nearer = !distance.TryGetValue(caller, out int known) || through < known;
+
+                if (nearer)
+                {
+                    distance[caller] = through;
+                }
+
+                if (kinds.Count > before || nearer)
                 {
                     work.Enqueue(caller);
                 }
@@ -265,7 +286,8 @@ internal static class ActProposal
                     key.Type.Assembly,
                     pair.Value.Ids.OrderBy(id => id, StringComparer.Ordinal).ToList(),
                     boundary,
-                    writes.ToList()));
+                    writes.ToList(),
+                    distance[key]));
             }
         }
 

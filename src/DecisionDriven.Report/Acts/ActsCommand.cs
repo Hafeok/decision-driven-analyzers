@@ -128,7 +128,15 @@ internal static class ActsCommand
         {
             foreach (string id in act.Ids)
             {
-                text.Append(id).Append('\t').Append(act.Boundary).Append("; writes ").Append(string.Join(", ", act.Writes)).Append('\n');
+                text.Append(id).Append('\t').Append(act.Boundary).Append("; writes ").Append(string.Join(", ", act.Writes));
+
+                if (act.Contracts > 0)
+                {
+                    text.Append("; through ").Append(act.Contracts.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                        .Append(act.Contracts == 1 ? " contract" : " contracts");
+                }
+
+                text.Append('\n');
             }
         }
 

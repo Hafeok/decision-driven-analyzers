@@ -79,7 +79,8 @@ public sealed class ActProposalTests
         Dictionary<string, string> proposed = Propose(scratch, out _);
 
         Assert.Equal("implements a contract; writes the file system", proposed["M:Fix.Store.FileStore.Save(System.String)"]);
-        Assert.Equal("nothing that was read calls it; writes the file system", proposed["M:Fix.Service.Handler.Handle(System.String)"]);
+        // Handle hands the name to the store through the contract: the write is one contract away.
+        Assert.Equal("nothing that was read calls it; writes the file system; through 1 contract", proposed["M:Fix.Service.Handler.Handle(System.String)"]);
         Assert.Equal("handed over as a delegate; writes the file system", proposed["M:Fix.Service.Extra.Step2(Fix.Service.Handler,System.String)"]);
         Assert.Equal("nothing that was read calls it; writes the network", proposed["M:Fix.Store.Remote.Tell(System.Net.Http.HttpClient)"]);
     }
