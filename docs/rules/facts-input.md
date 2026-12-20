@@ -61,8 +61,41 @@ second step happens by itself.
 | --- | --- | --- | --- |
 | `seam.unused-members` | A member of an interface written in an assembly that was read. A property, an event, or a method name: an overload set is one member. | A member no method body in the assemblies read calls. An implementation is not a call. | The members of an interface with no call to any of its members among the assemblies read: its callers were not read. |
 
-`MeasuredRules.UnusedInterfaceMembersAreMeasured`. A tolerance on it looks like
-`tolerance: seam.unused-members max 0.1 MyCompany.`.
+| `seam.excess` | A unit of what an interface costs as it stands: its seam, and what is left to each calling type. | A unit of that cost above the best nearby structure found. | The seam of an interface nothing that was read calls. |
+| `seam.uncut-interfaces` | An interface that something read calls. | One with at most one implementation or at most one calling type. | An interface nothing that was read calls. |
+
+`MeasuredRules.UnusedInterfaceMembersAreMeasured`, `SeamExcessIsMeasured`,
+`UncutInterfacesAreMeasured`. A tolerance looks like
+`tolerance: seam.excess max 0.2 MyCompany.`.
+
+#### How `seam.excess` counts
+
+Units: one for the interface's declaration, one for each implementation, one for each property and
+event, and for each method one plus one per parameter. An overload set is one member whose units
+are the sum of its overloads.
+
+A caller is a type that calls the interface. Left to it are:
+
+- every unit of the members it does not use;
+- every cast (`is`, `as`, a cast expression) down to a type that implements the interface, in a
+  method that also uses the interface;
+- every call that passes a literal `true` or `false` to a member whose last parameter is a `bool`.
+
+The total is the seam plus what is left at every caller. The best found is the lowest total among:
+the interface as it is; the interface without the members nobody calls; and the callers grouped by
+the members they use, with groups merged one pair at a time down to one. A group costs its own
+declaration, one per implementation and its members, and a caller takes the smallest group that
+holds what it uses. With more than 48 distinct groups only the first two are tried.
+
+The finding is at the interface:
+
+```text
+'Fix.Store.IStore' costs 21: a seam of 9 and 12 left to its 3 callers. Best found is 14: split it into 2 roles, {Count, Read} and {Flush, Write}
+```
+
+It is a search over nearby structures and not a proof. It does not read null checks on what a
+member returned, does not weight a caller by how often it changes, and sees only the callers in the
+assemblies it was given.
 
 ## Format: `ddfacts 1`
 

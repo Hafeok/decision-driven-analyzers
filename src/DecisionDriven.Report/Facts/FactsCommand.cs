@@ -156,6 +156,7 @@ internal static class FactsCommand
             }
 
             UnusedMembers.Compute(assemblies, facts, baseline);
+            Seam.Compute(assemblies, facts, baseline);
 
             string text = facts.Write();
             string target = Path.GetFullPath(options.Out);

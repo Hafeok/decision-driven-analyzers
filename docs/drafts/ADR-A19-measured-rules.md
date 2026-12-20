@@ -71,6 +71,14 @@ would bring MSBuild and the workspace layer into the tool, with the SDK resoluti
 them; the facts say which files they still hold for, so one build behind is visible and not wrong.
 The first measure written is `seam.unused-members`: the interface members nothing calls.
 
+**The seam is measured as a cost against the best found.** An interface settles something once and
+leaves the rest to each caller. `seam.excess` counts both in the same units and searches a few
+nearby structures for a lower total: without the members nobody calls, and split by the roles its
+callers fall into. The value is how far the interfaces of an assembly are above what was found.
+`seam.uncut-interfaces` is the other side, a seam bought before there are two things on either side
+of it. Both are projections of an untested claim, that the size of a seam predicts its cost, and
+the page says what the count leaves out.
+
 **Missing facts are said** (DD0031). A build in which an accepted tolerance needs facts and
 none were supplied fails and names the measure.
 

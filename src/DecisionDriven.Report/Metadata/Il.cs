@@ -72,6 +72,64 @@ internal static class Il
         return found;
     }
 
+    /// <summary>
+    /// Every instruction in a body, in order, with the metadata token it carries when it carries one.
+    /// </summary>
+    /// <remarks>
+    /// For the readers that need more than calls and fields: a cast names a type, and whether a
+    /// constant was loaded just before a call is a fact about the instruction before it.
+    /// </remarks>
+    internal static List<(int Code, EntityHandle Token)> Instructions(MethodBodyBlock body)
+    {
+        BlobReader il = body.GetILReader();
+        List<(int, EntityHandle)> found = new List<(int, EntityHandle)>();
+
+        while (il.RemainingBytes > 0)
+        {
+            int code = il.ReadByte();
+            if (code == 0xFE)
+            {
+                code = 0xFE00 | il.ReadByte();
+            }
+
+            switch (code)
+            {
+                // call, callvirt, newobj, ldftn, ldvirtftn, castclass, isinst
+                case 0x28:
+                case 0x6F:
+                case 0x73:
+                case 0xFE06:
+                case 0xFE07:
+                case 0x74:
+                case 0x75:
+                    found.Add((code, MetadataTokens.EntityHandle(il.ReadInt32())));
+                    continue;
+
+                // The field instructions carry a token too, and are read past here.
+                case 0x7B:
+                case 0x7C:
+                case 0x7D:
+                case 0x7E:
+                case 0x7F:
+                case 0x80:
+                    il.Offset += 4;
+                    found.Add((code, default));
+                    continue;
+
+                case 0x45:
+                    int targets = il.ReadInt32();
+                    il.Offset += targets * 4;
+                    found.Add((code, default));
+                    continue;
+            }
+
+            il.Offset += OperandSize(code);
+            found.Add((code, default));
+        }
+
+        return found;
+    }
+
     /// <summary>Operand bytes after each opcode that is not handled above.</summary>
     private static int OperandSize(int code)
     {

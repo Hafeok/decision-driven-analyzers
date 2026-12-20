@@ -28,6 +28,13 @@ consumer that builds with warnings as errors, and are recorded as such.
   `SeverityComesFromTheTolerance`, `NewSitesAreErrorsOverTolerance`, `MissingFactsAreSaid`,
   `MeasuredRulesTakeTheDecisionQuestion`;
   [#157](https://github.com/Hafeok/decision-driven-analyzers/issues/157)).
+- **The seam measure.** `decisiondriven-report facts` now writes `seam.excess`: what each
+  interface costs as it stands, its seam plus what is left to every calling type, against the
+  best nearby structure found by dropping uncalled members and splitting by caller role. The
+  finding is at the interface and says the total and the structure found. `seam.uncut-interfaces`
+  counts interfaces with one implementation or one caller (`MeasuredRules.SeamExcessIsMeasured`,
+  `UncutInterfacesAreMeasured`;
+  [#165](https://github.com/Hafeok/decision-driven-analyzers/issues/165)).
 - Three corrections to the act rules, from declaring acts across a whole solution. A method that
   returns `bool` returns its `out` parameters with it, so `TryRead(key, out value)` is no longer
   DD0024; a `ref` parameter and a write through an argument still are. A type nested in another
