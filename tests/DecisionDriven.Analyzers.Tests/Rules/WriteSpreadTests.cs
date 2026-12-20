@@ -77,6 +77,40 @@ public sealed class WriteSpreadTests
     }
 
     [Theory]
+    [InlineData("basket.Order.Total = 1; basket.Invoice.Sum = 2; basket.Count = 3;")]
+    [InlineData("basket.Lines.Add(1); basket.Order.Total = 1;")]
+    public void What_was_handed_in_is_one_thing_however_deep_the_write_lands(string body)
+    {
+        // Acts.ActWritesOneThing: a response and its headers are both the context that holds them.
+        Assert.Empty(Run(
+            "public sealed class Basket { public Order Order { get; } = new(); public Invoice Invoice { get; } = new(); "
+            + "public int Count { get; set; } public System.Collections.Generic.List<int> Lines { get; } = new(); } "
+            + "public sealed class CloseOrder { public void Handle(Basket basket) { " + body + " } }"));
+    }
+
+    [Theory]
+    [InlineData("count++; seen.Add(1); names[\"a\"] = 1;")]
+    [InlineData("seen.Clear(); count = 0;")]
+    public void Counters_and_framework_collections_in_fields_are_the_instance(string body)
+    {
+        Assert.Empty(Run(
+            "public sealed class CloseOrder { private int count; "
+            + "private readonly System.Collections.Generic.List<int> seen = new(); "
+            + "private readonly System.Collections.Generic.Dictionary<string, int> names = new(); "
+            + "public int Handle() { " + body + " return count; } }"));
+    }
+
+    [Fact]
+    public void Two_written_types_held_in_fields_are_two_things()
+    {
+        Diagnostic diagnostic = Assert.Single(Run(
+            "public sealed class CloseOrder { private readonly Order order = new(); private readonly Invoice invoice = new(); "
+            + "public int Handle() { order.Total = 1; invoice.Sum = 2; return 1; } }"));
+
+        Assert.Contains("writes 'Order' and 'Invoice'", diagnostic.GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("store.Save(order); store.Save(order);")]
     [InlineData("order.Total = 1; store.Save(order);")]
     [InlineData("var copy = new Invoice(); copy.Sum = 1; store.Save(order);")]

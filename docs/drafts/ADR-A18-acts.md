@@ -35,7 +35,16 @@ has no name, and a rule about acts that ran everywhere would report every setter
 **Acts are declared, as the model is.** `[assembly: Acts("Product.Orders", typeof(<Set>.<Key>))]`
 names a namespace whose non-private ordinary methods are acts. `[assembly: ActResult(typeof(Result<>),
 typeof(<Set>.<Key>))]` names a type that states an outcome. An assembly that declares no acts has
-none, and every rule below is silent in it.
+none, and every rule below is silent in it. A type nested in another has no acts either: it is the
+mechanism of the type around it.
+
+Three refinements came from declaring acts across a whole solution that was not written with them
+in mind. `bool TryRead(key, out value)` was nearly half of everything reported, and it is a read
+whose result is in two parts, so a `bool` method returns its `out` parameters with it. Nested
+writers, cursors and buffers were reported for changing their own state, which is all they are for.
+And a thing was counted with its parts: an endpoint that set a header and wrote a body wrote
+"two things", the response and its header dictionary. The thing is now what the act holds, the
+parameter or the field, and not the innermost object the write happened to land on.
 
 **One classification of writes** (`WritesAreClassifiedOnce`). A write is an assignment to instance
 state through `this` or through a parameter, a change to a held collection by DD0019's test, a call

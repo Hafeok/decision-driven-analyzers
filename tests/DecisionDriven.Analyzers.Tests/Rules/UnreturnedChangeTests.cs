@@ -21,7 +21,7 @@ public sealed class UnreturnedChangeTests
     {
         // DiagnosticMessages.ExactMessageTested.
         Diagnostic diagnostic = Assert.Single(Run(
-            "public sealed class PlaceOrder { public bool Handle(int quantity, out int total) { total = quantity; return true; } }"));
+            "public sealed class PlaceOrder { public int Handle(int quantity, out int total) { total = quantity; return 1; } }"));
 
         Assert.Equal("DD0024", diagnostic.Id);
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
@@ -216,11 +216,41 @@ public sealed class UnreturnedChangeTests
             + onMethod + "public void Handle(out int total) { count++; total = count; } }"));
     }
 
+    [Theory]
+    [InlineData("public bool TryRead(int key, out int total) { total = key; return key > 0; }")]
+    [InlineData("public bool Find(int key, out int total, out string name) { total = key; name = string.Empty; return true; }")]
+    [InlineData("public static bool TryRead(int key, out int total) { total = key; return key > 0; }")]
+    public void A_bool_with_out_parameters_returns_both_and_is_not_reported(string method)
+    {
+        // Acts.ActReturnsWhatItChanged: found-or-not and the value are one result.
+        Assert.Empty(Run("public sealed class ReadOrder { " + method + " }"));
+    }
+
+    [Theory]
+    [InlineData("public bool Handle(ref int total) { total++; return true; }", "ref parameter 'total'")]
+    [InlineData("public bool Handle(ref int total, out int other) { total++; other = 1; return true; }", "ref parameter 'total'")]
+    [InlineData("public bool Handle(Order order, out int total) { order.Total = 1; total = 1; return true; }", "writes 'Total' through its parameter 'order'")]
+    public void A_bool_does_not_excuse_a_ref_parameter_or_a_write_through_an_argument(string method, string expected)
+    {
+        Assert.Contains(
+            Run(Order + "public sealed class PlaceOrder { " + method + " }"),
+            diagnostic => diagnostic.GetMessage().Contains(expected, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_nested_type_is_its_outer_types_mechanism_and_has_no_acts()
+    {
+        // Acts.ActsAreDeclared.
+        Assert.Empty(Run(
+            "public sealed class PlaceOrder { public int Handle() => new Buffer().Count; "
+            + "internal sealed class Buffer { private int used; internal int Count => used; internal void Reset() { used = 0; } } }"));
+    }
+
     [Fact]
     public void An_interface_in_an_act_namespace_is_checked_by_its_signature()
     {
         Diagnostic diagnostic = Assert.Single(Run(
-            "public interface IPlaceOrder { bool Handle(out int total); }"));
+            "public interface IPlaceOrder { int Handle(out int total); }"));
 
         Assert.Contains("'Consumer.Orders.IPlaceOrder.Handle' hands a change back", diagnostic.GetMessage(), StringComparison.Ordinal);
     }

@@ -28,6 +28,13 @@ consumer that builds with warnings as errors, and are recorded as such.
   `SeverityComesFromTheTolerance`, `NewSitesAreErrorsOverTolerance`, `MissingFactsAreSaid`,
   `MeasuredRulesTakeTheDecisionQuestion`;
   [#157](https://github.com/Hafeok/decision-driven-analyzers/issues/157)).
+- Three corrections to the act rules, from declaring acts across a whole solution. A method that
+  returns `bool` returns its `out` parameters with it, so `TryRead(key, out value)` is no longer
+  DD0024; a `ref` parameter and a write through an argument still are. A type nested in another
+  has no acts. And for DD0026 a thing is what the act holds, the parameter or the field a write is
+  reached through, so a response and its headers are one thing, and so are a counter and a list
+  kept in the act's own fields (`Acts.ActReturnsWhatItChanged`, `ActsAreDeclared`,
+  `ActWritesOneThing`; [#163](https://github.com/Hafeok/decision-driven-analyzers/issues/163)).
 - The act rules no longer run out of memory on a type whose private methods call themselves or
   each other from many places. What a helper throws, writes or carries inline is counted for its
   caller once per kind and not once per path to it

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -84,8 +85,18 @@ public sealed class UnreturnedChangeAnalyzer : DiagnosticAnalyzer
     {
         string where = $"'{type.ToDisplayString(Display.Format)}.{method.Name}'";
 
+        // Acts.ActReturnsWhatItChanged: bool TryRead(..., out T value) returns found-or-not and the
+        // value together. The out parameter is half of what it returns, not a change handed back.
+        bool tryPattern = method.ReturnType.SpecialType == SpecialType.System_Boolean
+            && method.Parameters.All(parameter => parameter.RefKind != RefKind.Ref);
+
         foreach (IParameterSymbol parameter in method.Parameters)
         {
+            if (tryPattern)
+            {
+                break;
+            }
+
             if (parameter.RefKind is RefKind.Out or RefKind.Ref && parameter.Locations.Length > 0)
             {
                 string kind = parameter.RefKind == RefKind.Out ? "out" : "ref";
