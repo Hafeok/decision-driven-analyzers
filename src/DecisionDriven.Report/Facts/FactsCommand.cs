@@ -159,7 +159,7 @@ internal static class FactsCommand
             UnusedMembers.Compute(assemblies, facts, baseline);
             Seam.Compute(assemblies, facts, baseline);
 
-            ActProposal.Reading reading = ActProposal.Compute(assemblies);
+            ActProposal.Reading reading = ActProposal.Compute(assemblies, options.Declared);
 
             if (ActMeasures.ActsToMeasure(reading, options, errors) is not { } acts)
             {

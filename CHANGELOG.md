@@ -35,6 +35,14 @@ consumer that builds with warnings as errors, and are recorded as such.
   counts interfaces with one implementation or one caller (`MeasuredRules.SeamExcessIsMeasured`,
   `UncutInterfacesAreMeasured`;
   [#165](https://github.com/Hafeok/decision-driven-analyzers/issues/165)).
+- **A declarations file for the act measures.** `--declarations <file>` on the facts and acts
+  commands reads `dddecl 1`: stores and integrations by name with the types that reach them, an
+  uptime each, whether it was validated and whether the client retries on its own; slices by
+  namespace; types that observe or retry; and the three numbers of the tolerance arithmetic. A
+  declared store is a write outside the process, so a data library the catalogue does not know
+  is counted. An uptime that is not validated never raises the expectation above the default
+  (`MeasuredRules.MeasureInputsAreDeclared`;
+  [#173](https://github.com/Hafeok/decision-driven-analyzers/issues/173)).
 - **Unobserved acts and the tolerance gap, and three corrected readings.** The facts command
   writes `acts.unobserved` (acts that write and that neither they nor a decorator of their
   contract record) and `acts.tolerance-gap` (acts whose expected success, from uptime and

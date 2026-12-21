@@ -22,12 +22,13 @@ internal static class ActsCommand
 {
     internal const string Usage =
         "usage: decisiondriven-report acts --assembly <file-or-directory> [--assembly ...] [--out <directory>]\n"
-        + "                                  [--within <contracts>]\n"
+        + "                                  [--within <contracts>] [--declarations <file>]\n"
         + "\n"
         + "  --assembly  a built assembly, or a directory whose *.dll are read; repeat for more\n"
         + "  --out       the directory the lists are written to, one <assembly>.ddacts each (default: artifacts/acts)\n"
         + "  --within    how many contracts may stand between an act and its nearest write (default: 1);\n"
-        + "              a method further away is written as a comment\n";
+        + "              a method further away is written as a comment\n"
+        + "  --declarations  a declarations file; a store or integration it names is a write outside the process\n";
 
     /// <summary>
     /// How far from its write a method may be and still be proposed, unless the command line says.
@@ -45,6 +46,7 @@ internal static class ActsCommand
         List<string> inputs = new List<string>();
         string outDirectory = Path.Combine("artifacts", "acts");
         int within = DefaultWithin;
+        Facts.Declarations declared = Facts.Declarations.None;
 
         for (int i = 0; i < args.Count; i++)
         {
@@ -54,7 +56,7 @@ internal static class ActsCommand
                 return 0;
             }
 
-            if (i + 1 >= args.Count || args[i] is not ("--assembly" or "--out" or "--within"))
+            if (i + 1 >= args.Count || args[i] is not ("--assembly" or "--out" or "--within" or "--declarations"))
             {
                 errors.WriteLine(i + 1 >= args.Count ? args[i] + " needs a value." : "Unknown option: " + args[i]);
                 errors.Write(Usage);
@@ -68,6 +70,21 @@ internal static class ActsCommand
             else if (args[i] == "--out")
             {
                 outDirectory = args[++i];
+            }
+            else if (args[i] == "--declarations")
+            {
+                string file = args[++i];
+                (Facts.Declarations? read, string? unread) = File.Exists(file)
+                    ? Facts.Declarations.Parse(File.ReadAllText(file))
+                    : (null, "no such file");
+
+                if (read is null)
+                {
+                    errors.WriteLine("Not a declarations file: " + file + ": " + unread + ".");
+                    return 2;
+                }
+
+                declared = read;
             }
             else if (!int.TryParse(args[++i], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out within))
             {
@@ -110,7 +127,7 @@ internal static class ActsCommand
                 return 1;
             }
 
-            ActProposal.Reading reading = ActProposal.Compute(assemblies);
+            ActProposal.Reading reading = ActProposal.Compute(assemblies, declared);
             Directory.CreateDirectory(outDirectory);
 
             foreach (IGrouping<string, ActProposal.Proposed> group in reading.Acts.GroupBy(act => act.Assembly, StringComparer.Ordinal))

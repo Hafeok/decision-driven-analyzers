@@ -109,6 +109,16 @@ retries are visible or the numbers are declared, the measure reads close to ever
 a store. That is the arithmetic saying an unretried call does not meet the target, and it is also
 the measure not seeing a retry that a client library or a handler was configured with elsewhere.
 
+**The inputs are declared, not passed.** One uptime for everything, a slice by namespace depth and
+observability by prefix were options on a command line, and a command line is not where a
+decision is kept. A declarations file says them and cites its decision: each store and
+integration by name with the types that reach it, its uptime and whether its client retries;
+slices; the solution's own observing and retrying types; the three numbers. Naming a store also
+opens the closed catalogue of writes, so a data library the catalogue does not know is counted.
+An uptime that nobody validated is used only where it is lower than the default, because a
+published figure is a promise and designing for the worse outcome is the safer error
+(`MeasureInputsAreDeclared`).
+
 **Three readings were wrong on real solutions and are corrected.** A Razor view's compiled class
 was proposed as an act: generated code is now left out, by the source the PDB names. A solution
 with its own logger read as having no mixed concern: a type called a logger is observability, and
