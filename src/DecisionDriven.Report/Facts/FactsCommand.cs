@@ -170,7 +170,7 @@ internal static class FactsCommand
                 reading.Distance.Where(pair => pair.Value <= options.Within).Select(pair => pair.Key),
                 StringComparer.Ordinal);
 
-            ActMeasures.Compute(assemblies, facts, baseline, acts, handsOver);
+            ActMeasures.Compute(assemblies, facts, baseline, acts, handsOver, reading.Reaching, options);
 
             string text = facts.Write();
             string target = Path.GetFullPath(options.Out);

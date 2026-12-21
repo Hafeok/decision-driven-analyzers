@@ -18,7 +18,12 @@ internal sealed class FactsOptions
         + "  --baseline  an earlier facts file; a site that is in it is base, any other is new\n"
         + "  --watch     keep running, and write the facts again whenever an assembly changes\n"
         + "  --acts      a list of acts, or a directory of them; without it the acts measured are the proposed ones\n"
-        + "  --within    with no --acts: how many contracts may stand between a proposed act and its write (default: 1)\n";
+        + "  --within    with no --acts: how many contracts may stand between a proposed act and its write (default: 1)\n"
+        + "  --slice-depth      how many namespace levels under an assembly's root namespace make a slice (default: 1)\n"
+        + "  --observability    a type or namespace prefix that is observability, beside the defaults; repeat for more\n"
+        + "  --uptime           expected uptime of every store and integration (default: 0.9995)\n"
+        + "  --required-success what an act must succeed at (default: 0.999)\n"
+        + "  --transient-error  the share of calls that fail and would succeed if tried again (default: 0.01)\n";
 
     internal List<string> Assemblies { get; } = new List<string>();
 
@@ -34,6 +39,21 @@ internal sealed class FactsOptions
     internal List<string> Acts { get; } = new List<string>();
 
     internal int Within { get; private set; } = DecisionDriven.Report.Acts.ActsCommand.DefaultWithin;
+
+    internal int SliceDepth { get; private set; } = 1;
+
+    /// <summary>Type or namespace prefixes that are observability, beside the defaults.</summary>
+    internal List<string> Observability { get; } = new List<string>();
+
+    /// <summary>The defaults every store and integration carries until a value is declared for it.</summary>
+    internal double Uptime { get; private set; } = 0.9995;
+
+    internal double RequiredSuccess { get; private set; } = 0.999;
+
+    internal double TransientError { get; private set; } = 0.01;
+
+    /// <summary>True when none of the three numbers was given: the result is on defaults, and says so.</summary>
+    internal bool OnDefaults { get; private set; } = true;
 
     /// <summary>Parses the arguments after <c>facts</c>, or returns the reason they could not be.</summary>
     internal static (FactsOptions? Options, string? Error) Parse(IReadOnlyList<string> args)
@@ -80,12 +100,49 @@ internal sealed class FactsOptions
                     options.Acts.Add(value);
                     break;
                 case "--within":
-                    if (!int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int within))
+                case "--slice-depth":
+                    if (!int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int whole))
                     {
-                        return (null, "--within needs a whole number, and got " + value + ".");
+                        return (null, arg + " needs a whole number, and got " + value + ".");
                     }
 
-                    options.Within = within;
+                    if (arg == "--within")
+                    {
+                        options.Within = whole;
+                    }
+                    else
+                    {
+                        options.SliceDepth = whole;
+                    }
+
+                    break;
+                case "--observability":
+                    options.Observability.Add(value);
+                    break;
+                case "--uptime":
+                case "--required-success":
+                case "--transient-error":
+                    if (!double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double share)
+                        || share < 0 || share > 1)
+                    {
+                        return (null, arg + " needs a number from 0 to 1, and got " + value + ".");
+                    }
+
+                    options.OnDefaults = false;
+
+                    if (arg == "--uptime")
+                    {
+                        options.Uptime = share;
+                    }
+                    else if (arg == "--required-success")
+                    {
+                        options.RequiredSuccess = share;
+                    }
+                    else
+                    {
+                        options.TransientError = share;
+                    }
+
                     break;
                 default:
                     return (null, "Unknown option " + arg + ".");

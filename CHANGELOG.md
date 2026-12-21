@@ -35,6 +35,15 @@ consumer that builds with warnings as errors, and are recorded as such.
   counts interfaces with one implementation or one caller (`MeasuredRules.SeamExcessIsMeasured`,
   `UncutInterfacesAreMeasured`;
   [#165](https://github.com/Hafeok/decision-driven-analyzers/issues/165)).
+- **Unobserved acts and the tolerance gap, and three corrected readings.** The facts command
+  writes `acts.unobserved` (acts that write and that neither they nor a decorator of their
+  contract record) and `acts.tolerance-gap` (acts whose expected success, from uptime and
+  transient error rate on defaults until declared, is below what an act must meet). Generated
+  code is no longer proposed or measured; a type called a logger is observability and
+  `--observability` names others; a slice is one level under the assembly's root namespace and
+  `--slice-depth` sets another (`MeasuredRules.ObservationAndToleranceAreMeasured`,
+  `ActMeasuresReadWhatWasWritten`;
+  [#171](https://github.com/Hafeok/decision-driven-analyzers/issues/171)).
 - **Single responsibility as measures.** `decisiondriven-report facts` writes
   `acts.unreturned-change`, `acts.write-spread`, `acts.mixed-concern`, `acts.unstated-outcome` and
   `acts.slice-scatter`: sites over the acts that write, for the acts in the lists given with

@@ -163,6 +163,123 @@ public sealed class ActMeasureTests
         Assert.Equal(1, FactsCommand.Run(options!, TextWriter.Null, TextWriter.Null, CancellationToken.None));
     }
 
+    // Closer needs two contracts that each reach a write, and a decorator of its contract logs.
+    // Single needs one, and nothing records it.
+    private const string Shop =
+        "namespace Shop.Orders {\n"
+        + "  using Fix.Store;\n"
+        + "  public interface IMail { void Send(string name); }\n"
+        + "  public sealed class FileMail : IMail { public void Send(string name) => System.IO.File.Delete(name); }\n"
+        + "  public sealed class AuditLogger { public void Write(string line) { } }\n"
+        + "  public interface IClose { void Close(string name); }\n"
+        + "  public sealed class Closer : IClose {\n"
+        + "    private readonly IStore store; private readonly IMail mail;\n"
+        + "    public Closer(IStore store, IMail mail) { this.store = store; this.mail = mail; }\n"
+        + "    public void Close(string name) { store.Save(name); mail.Send(name); }\n"
+        + "  }\n"
+        + "  public sealed class LoggedClose : IClose {\n"
+        + "    private readonly IClose inner; private readonly AuditLogger logger;\n"
+        + "    public LoggedClose(IClose inner, AuditLogger logger) { this.inner = inner; this.logger = logger; }\n"
+        + "    public void Close(string name) { inner.Close(name); logger.Write(name); }\n"
+        + "  }\n"
+        + "  public sealed class Single {\n"
+        + "    private readonly IStore store;\n"
+        + "    public Single(IStore store) { this.store = store; }\n"
+        + "    public int Put(string name) { store.Save(name); return 1; }\n"
+        + "  }\n"
+        + "}\n";
+
+    private static readonly string[] ShopActs = { "M:Shop.Orders.Closer.Close(System.String)", "M:Shop.Orders.Single.Put(System.String)" };
+
+    [Fact]
+    public void An_act_is_observed_where_a_decorator_of_its_contract_records_it()
+    {
+        using Scratch scratch = new Scratch();
+        FactsFile facts = WriteShop(scratch);
+
+        Assert.Equal((1, 2), Of(facts, "acts.unobserved", "Shop"));
+        Assert.Equal(
+            "'Shop.Orders.Single.Put' writes, and nothing that was read records what it did",
+            Sites(facts, "acts.unobserved")[ShopActs[1]]);
+    }
+
+    [Fact]
+    public void The_tolerance_gap_is_the_arithmetic_on_the_defaults_and_says_so()
+    {
+        using Scratch scratch = new Scratch();
+        Dictionary<string, string> sites = Sites(WriteShop(scratch), "acts.tolerance-gap");
+
+        // One dependency, no retry: 0.9995 x 0.99 = 98.95%. Two: that squared, 97.91%.
+        Assert.Equal(
+            "'Shop.Orders.Single.Put' needs 1 dependency inline, with no retry seen: 98.95% expected against 99.90% required, on default inputs",
+            sites[ShopActs[1]]);
+        Assert.Equal(
+            "'Shop.Orders.Closer.Close' needs 2 dependencies inline, with no retry seen: 97.91% expected against 99.90% required, on default inputs",
+            sites[ShopActs[0]]);
+    }
+
+    [Fact]
+    public void Declared_numbers_replace_the_defaults()
+    {
+        using Scratch scratch = new Scratch();
+
+        // With no transient errors one dependency is 99.95% and two are 99.900025%: both meet 99.9%.
+        Assert.Equal((0, 2), Of(WriteShop(scratch, "--transient-error", "0"), "acts.tolerance-gap", "Shop"));
+
+        // Ask for more and the two-dependency act falls short again, on numbers that are no longer defaults.
+        Assert.Equal(
+            "'Shop.Orders.Closer.Close' needs 2 dependencies inline, with no retry seen: 99.90% expected against 99.95% required",
+            Assert.Single(Sites(WriteShop(scratch, "--transient-error", "0", "--required-success", "0.9995"), "acts.tolerance-gap")).Value);
+
+        (FactsOptions? options, string? error) = FactsOptions.Parse(new[] { "--assembly", "x", "--uptime", "99.95" });
+        Assert.Null(options);
+        Assert.Equal("--uptime needs a number from 0 to 1, and got 99.95.", error);
+    }
+
+    [Fact]
+    public void A_slice_is_a_level_under_the_root_namespace_and_the_depth_is_a_setting()
+    {
+        using Scratch scratch = new Scratch();
+
+        // Orders and Billing are two slices under Fix.Service. At depth 0 the assembly is one slice.
+        Assert.Equal((2, 2), Of(Write(scratch), "acts.slice-scatter", "Fix.Store"));
+        Assert.Equal((0, 2), Of(Write(scratch, true, "--slice-depth", "0"), "acts.slice-scatter", "Fix.Store"));
+    }
+
+    [Fact]
+    public void A_logger_is_known_by_its_name_and_others_can_be_named()
+    {
+        using Scratch scratch = new Scratch();
+
+        // AuditLogger is observability by its name, so the decorator carries the concern; a type
+        // called anything else is, once it is named.
+        Assert.Equal((0, 2), Of(WriteShop(scratch, "--observability", "Fix.Store.IStore"), "acts.unobserved", "Shop"));
+    }
+
+    private static FactsFile WriteShop(Scratch scratch, params string[] more)
+    {
+        string bin = scratch.PathOf("shop-bin");
+
+        if (!Directory.Exists(bin))
+        {
+            string store = Build.Assembly(bin, "Fix.Store", new Dictionary<string, string> { [scratch.PathOf("Store.cs")] = Store });
+            Build.Assembly(bin, "Shop", new Dictionary<string, string> { [scratch.PathOf("Shop.cs")] = Shop }, new[] { store });
+            scratch.Write("shop-acts/Shop.ddacts", "ddacts 1\n" + string.Join("\n", ShopActs) + "\n");
+        }
+
+        List<string> args = new List<string>
+        {
+            "--assembly", bin, "--repo", scratch.Root, "--out", scratch.PathOf("out/shop.ddfacts"), "--acts", scratch.PathOf("shop-acts"),
+        };
+        args.AddRange(more);
+
+        (FactsOptions? options, string? error) = FactsOptions.Parse(args);
+        Assert.Null(error);
+        Assert.Equal(0, FactsCommand.Run(options!, TextWriter.Null, TextWriter.Null, CancellationToken.None));
+
+        return FactsFile.Parse(File.ReadAllText(scratch.PathOf("out/shop.ddfacts")))!;
+    }
+
     private static (int Sites, int Opportunities) Of(FactsFile facts, string measure, string assembly)
     {
         MeasureFact fact = Assert.Single(facts.Measures, m => m.Measure == measure && m.Assembly == assembly);
@@ -172,11 +289,15 @@ public sealed class ActMeasureTests
     private static Dictionary<string, string> Sites(FactsFile facts, string measure) =>
         facts.Sites.Where(s => s.Measure == measure).ToDictionary(s => s.Symbol, s => s.Finding, StringComparer.Ordinal);
 
-    private static FactsFile Write(Scratch scratch, bool listed = true)
+    private static FactsFile Write(Scratch scratch, bool listed = true, params string[] more)
     {
         string bin = scratch.PathOf("bin");
-        string store = Build.Assembly(bin, "Fix.Store", new Dictionary<string, string> { [scratch.PathOf("Store.cs")] = Store });
-        Build.Assembly(bin, "Fix.Service", new Dictionary<string, string> { [scratch.PathOf("Service.cs")] = Service }, new[] { store });
+
+        if (!Directory.Exists(bin))
+        {
+            string store = Build.Assembly(bin, "Fix.Store", new Dictionary<string, string> { [scratch.PathOf("Store.cs")] = Store });
+            Build.Assembly(bin, "Fix.Service", new Dictionary<string, string> { [scratch.PathOf("Service.cs")] = Service }, new[] { store });
+        }
 
         List<string> args = new List<string> { "--assembly", bin, "--repo", scratch.Root, "--out", scratch.PathOf("out/facts.ddfacts") };
 
@@ -187,6 +308,8 @@ public sealed class ActMeasureTests
             args.Add("--acts");
             args.Add(scratch.PathOf("acts"));
         }
+
+        args.AddRange(more);
 
         (FactsOptions? options, string? error) = FactsOptions.Parse(args);
         Assert.Null(error);
