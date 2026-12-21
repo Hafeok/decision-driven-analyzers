@@ -40,6 +40,11 @@ decisiondriven-report facts --assembly <file-or-directory>... [--repo <dir>] [--
 | `--baseline` | none | An earlier facts file. A site in it is `base`, any other is `new`. With none, every site is `new` and the file has no `baseline` record. |
 | `--watch` | off | Keep running, and write the facts again whenever an assembly changes. |
 | `--acts` | none | A list of acts, or a directory of `*.ddacts`; repeat for more. The `acts.*` measures are over these. A list is measured whether or not it cites a decision. With none, they are over the proposed acts (see [acts input](acts-input.md)). |
+| `--slice-depth` | 1 | How many namespace levels under an assembly's root namespace make a slice. 0 makes the assembly one slice. |
+| `--observability` | none | A type or namespace prefix that is observability, beside the defaults; repeat for more. |
+| `--uptime` | 0.9995 | The expected uptime of every store and integration. |
+| `--required-success` | 0.999 | What an act must succeed at. |
+| `--transient-error` | 0.01 | The share of calls that fail and would succeed if tried again. |
 | `--within` | 1 | With no `--acts`: how many contracts may stand between a proposed act and its write. It is also how far an act may be from a write outside the process and still count as writing. |
 
 Point every project at the one file, in `Directory.Build.props`:
@@ -70,7 +75,9 @@ second step happens by itself.
 | `acts.write-spread` | An act that writes. | One that writes more than one thing. | None. |
 | `acts.mixed-concern` | An act that writes. | One that also calls an observability type or Polly. | None. |
 | `acts.unstated-outcome` | An act that writes or throws. | One that throws and does not return a declared `ActResult`. | None. |
-| `acts.slice-scatter` | A thing some act writes, counted in the assembly that defines it. | Each namespace beyond the first whose acts write it. | None. |
+| `acts.slice-scatter` | A thing some act writes, counted in the assembly that defines it. | Each slice beyond the first whose acts write it. | None. |
+| `acts.unobserved` | An act that writes. | One that neither it nor a decorator of its contract records. | None. |
+| `acts.tolerance-gap` | An act that needs at least one dependency. | One whose expected success is below the required success. | None. |
 
 `MeasuredRules.UnusedInterfaceMembersAreMeasured`, `SeamExcessIsMeasured`,
 `UncutInterfacesAreMeasured`. A tolerance looks like
@@ -115,14 +122,26 @@ to DD0027 report at an act, and these count how many of an assembly's acts they 
 | An act | A method in a list given with `--acts`, or a proposed one. |
 | It writes | It stores to an instance field, or calls a property setter, of its own instance or of a type it takes as a parameter or keeps in a field; or it reaches a write outside the process within `--within` contracts. A private method's writes are its caller's, and so are a lambda's and an async method's. |
 | A thing | The act's own instance, or a type written in the assemblies read. |
-| A slice | The namespace of the act's type. |
+| A slice | The assembly's root namespace, which is the longest namespace all its written types share, and `--slice-depth` levels under it. `Shop.Orders.Commands` and `Shop.Orders.Queries` are one slice. |
+| Observability | `Microsoft.Extensions.Logging`, `Activity`, `ActivitySource`, `System.Diagnostics.Metrics`, Serilog, NLog, log4net, OpenTelemetry, any type whose name ends in `Logger`, and what `--observability` names. |
+| A decorator | A type that implements a contract the act's type implements and keeps one in a field. What it carries, the act has around it. |
+| A dependency | A contract the act calls whose member reaches a write outside the process, or a kind of write outside the process the act makes itself. |
+| Generated code | A method whose source, by the PDB, is under `obj/` or `bin/`, ends in `.g.cs`, `.generated.cs` or `.designer.cs`, or is a `.cshtml`. It is never an act. |
 | It throws | A `throw` of anything but an argument exception, `UnreachableException`, `NotImplementedException` or `NotSupportedException`. A rethrow is not one. |
 
 Sites are at the act's method, and for slice scatter at the thing's type.
 
 These read less than the rules do. A call on a collection is not read, because what it was called
-on is not in the instruction; a field passed by `ref` is not read as written; and the
-observability types are the defaults only. An act the rules report may be no site here.
+on is not in the instruction, and a field passed by `ref` is not read as written. An act the
+rules report may be no site here.
+
+**The tolerance gap is arithmetic on declared numbers.** Each dependency succeeds with probability
+`uptime × (1 − transient error)`, with the error squared where the act or a decorator of its
+contract calls Polly or the Microsoft resilience types. An act succeeds when all its dependencies
+do. On the defaults one unretried dependency is 98.95% and two are 97.91%, against 99.9%
+required, and the finding ends `on default inputs`. A retry configured where this does not read,
+a transaction, an outbox and a queue are not seen, so until the numbers are declared the measure
+is close to "acts that call a store with no retry in sight".
 
 A tolerance on one is a decision like any other:
 

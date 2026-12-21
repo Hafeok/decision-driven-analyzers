@@ -151,7 +151,18 @@ public sealed class ActProposalTests
         if (!Directory.Exists(bin))
         {
             string store = Build.Assembly(bin, "Fix.Store", new Dictionary<string, string> { [scratch.PathOf("Store.cs")] = Store });
-            Build.Assembly(bin, "Fix.Service", new Dictionary<string, string> { [scratch.PathOf("Service.cs")] = Service }, new[] { store });
+            // Written by a generator, as its file name says: never an act, whatever it does.
+            Build.Assembly(
+                bin,
+                "Fix.Service",
+                new Dictionary<string, string>
+                {
+                    [scratch.PathOf("Service.cs")] = Service,
+                    [scratch.PathOf("obj/Wipe.g.cs")] =
+                        "namespace Fix.Service { public static class Generated { public static void Wipe(string name) => System.IO.File.Delete(name);\n"
+                        + "  public static async System.Threading.Tasks.Task WipeAsync(string name) { await System.Threading.Tasks.Task.Yield(); System.IO.File.Delete(name); } } }",
+                },
+                new[] { store });
         }
 
         if (Directory.Exists(scratch.PathOf("out")))

@@ -43,7 +43,13 @@ internal static class ActProposal
     /// <param name="Candidates">How many methods could have been an act.</param>
     /// <param name="ReachAWrite">How many of them reach a write, on a boundary or not.</param>
     /// <param name="Distance">For every method that reaches a write, by documentation id, how many contracts away it is.</param>
-    internal sealed record Reading(IReadOnlyList<Proposed> Acts, int Candidates, int ReachAWrite, IReadOnlyDictionary<string, int> Distance);
+    /// <param name="Reaching">Every method and contract member that reaches a write, as these readers key them.</param>
+    internal sealed record Reading(
+        IReadOnlyList<Proposed> Acts,
+        int Candidates,
+        int ReachAWrite,
+        IReadOnlyDictionary<string, int> Distance,
+        IReadOnlySet<Key> Reaching);
 
     /// <summary>A method as these readers follow it: its written type and its name, overloads together.</summary>
     internal readonly record struct Key(Members.TypeKey Type, string Name);
@@ -117,7 +123,7 @@ internal static class ActProposal
                         list.Add(key);
                     }
 
-                    if (!topLevel || !IsOrdinary(method, name) || assembly.Body(method) is null)
+                    if (!topLevel || !IsOrdinary(method, name) || assembly.Body(method) is null || Sources.IsGenerated(assembly, methodHandle))
                     {
                         continue;
                     }
@@ -308,7 +314,7 @@ internal static class ActProposal
             return byAssembly != 0 ? byAssembly : string.CompareOrdinal(a.Ids[0], b.Ids[0]);
         });
 
-        return new Reading(proposed, candidates.Count, reaching, distances);
+        return new Reading(proposed, candidates.Count, reaching, distances, new HashSet<Key>(reach.Keys));
     }
 
     private static string? Boundary(

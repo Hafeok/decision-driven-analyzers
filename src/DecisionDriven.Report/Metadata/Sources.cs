@@ -63,6 +63,32 @@ internal static class Sources
         return declaring.IsNil ? null : OfType(assembly, declaring);
     }
 
+    /// <summary>
+    /// True when a method's body was not written by hand: its source is a file the build wrote, or a
+    /// Razor view, whose compiled class is the view and not anybody's method.
+    /// </summary>
+    /// <remarks>
+    /// <c>RuleTiers.GeneratedCodeIsExempt</c>, read from the PDB. A method with no source recorded
+    /// is taken as written, because an assembly without a PDB would otherwise have no methods.
+    /// </remarks>
+    internal static bool IsGenerated(LoadedAssembly assembly, MethodDefinitionHandle handle)
+    {
+        // An async method's own body has no source: its lines are in the state machine. The file
+        // the type was written in says the same thing.
+        string? path = OfMethod(assembly, handle) is { Length: > 0 } own
+            ? own
+            : OfType(assembly, assembly.Reader.GetMethodDefinition(handle).GetDeclaringType());
+
+        if (path is not { Length: > 0 })
+        {
+            return false;
+        }
+
+        return DecisionDriven.Analyzers.Facts.SourceFact.IsBuildOutput(path)
+            || path.EndsWith(".designer.cs", System.StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".cshtml", System.StringComparison.OrdinalIgnoreCase);
+    }
+
     internal static string? OfMethod(LoadedAssembly assembly, MethodDefinitionHandle handle)
     {
         if (assembly.Pdb is not { } pdb)

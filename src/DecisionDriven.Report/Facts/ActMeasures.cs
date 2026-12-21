@@ -45,6 +45,10 @@ internal static class ActMeasures
 
     internal const string SliceScatter = "acts.slice-scatter";
 
+    internal const string Unobserved = "acts.unobserved";
+
+    internal const string ToleranceGap = "acts.tolerance-gap";
+
     private static readonly string[] NoResult = { "System.Void", "System.Threading.Tasks.Task", "System.Threading.Tasks.ValueTask" };
 
     private static readonly string[] ExemptThrows =
@@ -59,7 +63,12 @@ internal static class ActMeasures
 
         internal HashSet<string> OtherWrites { get; } = new HashSet<string>(StringComparer.Ordinal);
 
-        internal bool OutsideWrite { get; set; }
+        internal SortedSet<string> Outside { get; } = new SortedSet<string>(StringComparer.Ordinal);
+
+        internal bool OutsideWrite => Outside.Count > 0;
+
+        /// <summary>The members of other types the body calls: where a dependency is reached.</summary>
+        internal HashSet<ActProposal.Key> Calls { get; } = new HashSet<ActProposal.Key>();
 
         internal SortedSet<string> Concerns { get; } = new SortedSet<string>(StringComparer.Ordinal);
 
@@ -124,13 +133,17 @@ internal static class ActMeasures
         FactsFile facts,
         ISet<string> baseline,
         ISet<string> acts,
-        ISet<string> handsOver)
+        ISet<string> handsOver,
+        IReadOnlySet<ActProposal.Key> reaching,
+        FactsOptions options)
     {
         facts.Decide[UnreturnedChange] = "return what the act changed, in the result it returns";
         facts.Decide[WriteSpread] = "give each thing its own act";
         facts.Decide[MixedConcern] = "move the concern to an act of its own around this one";
         facts.Decide[UnstatedOutcome] = "return a result that says how the act ended";
         facts.Decide[SliceScatter] = "write the thing from one slice, and let the others ask that slice";
+        facts.Decide[Unobserved] = "record what the act did, in an act of its own around this one";
+        facts.Decide[ToleranceGap] = "retry what is transient, and take what cannot stay inline behind a transaction, an outbox or a queue";
 
         // Every written type, by the name a signature gives it, with the assembly that defines it.
         Dictionary<string, string> written = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -146,6 +159,54 @@ internal static class ActMeasures
                     writtenKeys.Add(new Members.TypeKey(assembly.Name, TypeNames.Of(assembly.Reader, handle)));
                 }
             }
+        }
+
+        // Contracts, who implements each, and what every type keeps in its fields: a decorator is an
+        // implementer of a contract that also holds one.
+        HashSet<Members.TypeKey> contracts = new HashSet<Members.TypeKey>();
+        Dictionary<Members.TypeKey, List<Members.TypeKey>> implementers = new Dictionary<Members.TypeKey, List<Members.TypeKey>>();
+        Dictionary<Members.TypeKey, List<Members.TypeKey>> implemented = new Dictionary<Members.TypeKey, List<Members.TypeKey>>();
+        Dictionary<Members.TypeKey, HashSet<string>> fields = new Dictionary<Members.TypeKey, HashSet<string>>();
+        Dictionary<string, string> roots = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (LoadedAssembly assembly in assemblies)
+        {
+            MetadataReader reader = assembly.Reader;
+            string? root = null;
+
+            foreach (TypeDefinitionHandle handle in reader.TypeDefinitions)
+            {
+                if (!Types.IsWritten(reader, handle))
+                {
+                    continue;
+                }
+
+                TypeDefinition type = reader.GetTypeDefinition(handle);
+                Members.TypeKey key = new Members.TypeKey(assembly.Name, TypeNames.Of(reader, handle));
+
+                if (type.GetDeclaringType().IsNil)
+                {
+                    root = CommonNamespace(root, reader.GetString(type.Namespace));
+                }
+
+                if (Types.IsInterface(type))
+                {
+                    contracts.Add(key);
+                }
+
+                fields[key] = new HashSet<string>(type.GetFields().Select(f => Head(DocumentationIds.FieldType(reader, f))), StringComparer.Ordinal);
+
+                foreach (InterfaceImplementationHandle implementation in type.GetInterfaceImplementations())
+                {
+                    if (Members.OwnerOf(assembly, reader.GetInterfaceImplementation(implementation).Interface) is { } contract)
+                    {
+                        Add(implementers, contract, key);
+                        Add(implemented, key, contract);
+                    }
+                }
+            }
+
+            roots[assembly.Name] = root ?? string.Empty;
         }
 
         Dictionary<ActProposal.Key, Body> bodies = new Dictionary<ActProposal.Key, Body>();
@@ -181,7 +242,7 @@ internal static class ActMeasures
                         bodies[owner] = body = new Body();
                     }
 
-                    Read(assembly, il, owner, body, writtenKeys);
+                    Read(assembly, il, owner, body, writtenKeys, options.Observability);
                 }
             }
         }
@@ -195,8 +256,9 @@ internal static class ActMeasures
             MetadataReader reader = assembly.Reader;
             HashSet<string> results = DeclaredResults(reader);
 
-            // unreturned, spread, mixed, unstated: sites then opportunities.
-            int[] tally = new int[8];
+            // unreturned, spread, mixed, unstated: sites then opportunities; then unobserved and the
+            // tolerance gap, sites then opportunities each.
+            int[] tally = new int[12];
             counts[assembly.Name] = tally;
 
             foreach (TypeDefinitionHandle typeHandle in reader.TypeDefinitions.OrderBy(h => TypeNames.Of(reader, h), StringComparer.Ordinal))
@@ -210,7 +272,7 @@ internal static class ActMeasures
                 {
                     string id = DocumentationIds.Method(reader, handle);
 
-                    if (!acts.Contains(id))
+                    if (!acts.Contains(id) || Sources.IsGenerated(assembly, handle))
                     {
                         continue;
                     }
@@ -291,7 +353,7 @@ internal static class ActMeasures
                             Site(MixedConcern, "'" + name + "' writes, and carries " + string.Join(" and ", all.Concerns) + " inline");
                         }
 
-                        string slice = Namespace(typeName);
+                        string slice = Slice(roots[assembly.Name], Namespace(typeName), options.SliceDepth);
                         foreach (string thing in things)
                         {
                             if (!slices.TryGetValue(thing, out SortedSet<string>? writers))
@@ -300,6 +362,49 @@ internal static class ActMeasures
                             }
 
                             writers.Add(slice);
+                        }
+                    }
+
+                    if (writes)
+                    {
+                        // Observed where the act records it itself, which is the wrong place and still
+                        // a record, or where a decorator of its contract does.
+                        tally[9]++;
+                        bool tolerated = all.Concerns.Contains("tolerance");
+                        bool observed = all.Concerns.Contains("observability");
+
+                        foreach (Body around in Decorators(typeKey, key.Name, implemented, implementers, fields, bodies, notPrivate))
+                        {
+                            observed |= around.Concerns.Contains("observability");
+                            tolerated |= around.Concerns.Contains("tolerance");
+                        }
+
+                        if (!observed)
+                        {
+                            tally[8]++;
+                            Site(Unobserved, "'" + name + "' writes, and nothing that was read records what it did");
+                        }
+
+                        // What the act needs to answer for it to succeed: each contract it calls that
+                        // reaches a write, and each kind of thing outside the process it writes itself.
+                        int dependencies = all.Outside.Count
+                            + all.Calls.Where(call => contracts.Contains(call.Type) && reaching.Contains(call)).Select(call => call.Type).Distinct().Count();
+
+                        if (dependencies > 0)
+                        {
+                            tally[11]++;
+                            double each = options.Uptime * (1 - Math.Pow(options.TransientError, tolerated ? 2 : 1));
+                            double expected = Math.Pow(each, dependencies);
+
+                            if (expected < options.RequiredSuccess)
+                            {
+                                tally[10]++;
+                                Site(
+                                    ToleranceGap,
+                                    "'" + name + "' needs " + dependencies + (dependencies == 1 ? " dependency" : " dependencies") + " inline, "
+                                    + (tolerated ? "retried" : "with no retry seen") + ": " + Percent(expected) + " expected against "
+                                    + Percent(options.RequiredSuccess) + " required" + (options.OnDefaults ? ", on default inputs" : string.Empty));
+                            }
                         }
                     }
 
@@ -350,10 +455,18 @@ internal static class ActMeasures
             facts.Measures.Add(new MeasureFact(MixedConcern, assembly.Name, tally[2], tally[6], 0));
             facts.Measures.Add(new MeasureFact(UnstatedOutcome, assembly.Name, tally[3], tally[7], 0));
             facts.Measures.Add(new MeasureFact(SliceScatter, assembly.Name, scatter[assembly.Name][0], scatter[assembly.Name][1], 0));
+            facts.Measures.Add(new MeasureFact(Unobserved, assembly.Name, tally[8], tally[9], 0));
+            facts.Measures.Add(new MeasureFact(ToleranceGap, assembly.Name, tally[10], tally[11], 0));
         }
     }
 
-    private static void Read(LoadedAssembly assembly, MethodBodyBlock il, ActProposal.Key owner, Body body, HashSet<Members.TypeKey> written)
+    private static void Read(
+        LoadedAssembly assembly,
+        MethodBodyBlock il,
+        ActProposal.Key owner,
+        Body body,
+        HashSet<Members.TypeKey> written,
+        IReadOnlyList<string> observability)
     {
         MetadataReader reader = assembly.Reader;
         bool constructing = owner.Name is ".ctor" or ".cctor";
@@ -390,13 +503,17 @@ internal static class ActMeasures
                 {
                     body.SameTypeCalls.Add(calledName);
                 }
-
-                if (OutsideWrites.Kind(calledType.FullName, calledName) is not null)
+                else
                 {
-                    body.OutsideWrite = true;
+                    body.Calls.Add(new ActProposal.Key(calledType, calledName));
                 }
 
-                if (Concern(calledType.FullName) is { } concern)
+                if (OutsideWrites.Kind(calledType.FullName, calledName) is { } kind)
+                {
+                    body.Outside.Add(kind);
+                }
+
+                if (Concern(calledType.FullName, observability) is { } concern)
                 {
                     body.Concerns.Add(concern);
                 }
@@ -440,7 +557,8 @@ internal static class ActMeasures
             }
 
             all.OwnWrite |= body.OwnWrite;
-            all.OutsideWrite |= body.OutsideWrite;
+            all.Outside.UnionWith(body.Outside);
+            all.Calls.UnionWith(body.Calls);
             all.Throws |= body.Throws;
             all.OtherWrites.UnionWith(body.OtherWrites);
             all.Concerns.UnionWith(body.Concerns);
@@ -560,12 +678,121 @@ internal static class ActMeasures
         || (thrown.StartsWith("System.Argument", StringComparison.Ordinal) && thrown.EndsWith("Exception", StringComparison.Ordinal));
 
     /// <summary>The cross-cutting concern a call on <paramref name="type"/> is, or null (<c>Acts.ConcernsStayOutOfDomainActs</c>).</summary>
-    private static string? Concern(string type) =>
-        type.StartsWith("Microsoft.Extensions.Logging.", StringComparison.Ordinal)
+    /// <remarks>
+    /// Observability is the defaults the act rules know, the logging libraries in common use, any
+    /// type that is called a logger, which is how a solution's own one is found without being
+    /// named, and whatever the command line adds.
+    /// </remarks>
+    private static string? Concern(string type, IReadOnlyList<string> observability)
+    {
+        string simple = Head(type.Substring(Math.Max(type.LastIndexOf('.'), type.LastIndexOf('+')) + 1));
+
+        if (type.StartsWith("Microsoft.Extensions.Logging.", StringComparison.Ordinal)
             || type is "System.Diagnostics.Activity" or "System.Diagnostics.ActivitySource"
             || type.StartsWith("System.Diagnostics.Metrics.", StringComparison.Ordinal)
-            ? "observability"
-            : type.StartsWith("Polly.", StringComparison.Ordinal) ? "tolerance" : null;
+            || type.StartsWith("Serilog.", StringComparison.Ordinal)
+            || type.StartsWith("NLog.", StringComparison.Ordinal)
+            || type.StartsWith("log4net.", StringComparison.Ordinal)
+            || type.StartsWith("OpenTelemetry.", StringComparison.Ordinal)
+            || simple.EndsWith("Logger", StringComparison.Ordinal)
+            || observability.Any(prefix => type.StartsWith(prefix, StringComparison.Ordinal)))
+        {
+            return "observability";
+        }
+
+        return type.StartsWith("Polly.", StringComparison.Ordinal)
+            || type.StartsWith("Microsoft.Extensions.Resilience.", StringComparison.Ordinal)
+            || type.StartsWith("Microsoft.Extensions.Http.Resilience.", StringComparison.Ordinal)
+            ? "tolerance"
+            : null;
+    }
+
+    /// <summary>
+    /// The bodies of the same-named method on every decorator of the act's contracts: a type that
+    /// implements a contract the act's type implements, and keeps one in a field.
+    /// </summary>
+    private static IEnumerable<Body> Decorators(
+        Members.TypeKey type,
+        string method,
+        Dictionary<Members.TypeKey, List<Members.TypeKey>> implemented,
+        Dictionary<Members.TypeKey, List<Members.TypeKey>> implementers,
+        Dictionary<Members.TypeKey, HashSet<string>> fields,
+        Dictionary<ActProposal.Key, Body> bodies,
+        HashSet<ActProposal.Key> notPrivate)
+    {
+        if (!implemented.TryGetValue(type, out List<Members.TypeKey>? contracts))
+        {
+            yield break;
+        }
+
+        foreach (Members.TypeKey contract in contracts)
+        {
+            string held = Head(contract.FullName.Replace('+', '.'));
+
+            foreach (Members.TypeKey other in implementers[contract])
+            {
+                if (!other.Equals(type) && fields.TryGetValue(other, out HashSet<string>? kept) && kept.Contains(held))
+                {
+                    yield return Gather(new ActProposal.Key(other, method), bodies, notPrivate);
+                }
+            }
+        }
+    }
+
+    private static void Add(Dictionary<Members.TypeKey, List<Members.TypeKey>> map, Members.TypeKey key, Members.TypeKey value)
+    {
+        if (!map.TryGetValue(key, out List<Members.TypeKey>? list))
+        {
+            map[key] = list = new List<Members.TypeKey>();
+        }
+
+        list.Add(value);
+    }
+
+    /// <summary>The namespace two namespaces share, by whole segments.</summary>
+    private static string CommonNamespace(string? so, string next)
+    {
+        if (so is null)
+        {
+            return next;
+        }
+
+        string[] a = so.Split('.');
+        string[] b = next.Split('.');
+        int same = 0;
+
+        while (same < a.Length && same < b.Length && a[same] == b[same])
+        {
+            same++;
+        }
+
+        return string.Join(".", a.Take(same));
+    }
+
+    /// <summary>
+    /// The slice a namespace is in: the assembly's root namespace and the levels under it that the
+    /// depth allows.
+    /// </summary>
+    /// <remarks>
+    /// A feature is a folder under the root, and what it keeps in folders of its own is still the
+    /// feature: <c>Shop.Orders.Commands</c> and <c>Shop.Orders.Queries</c> are one slice at depth 1.
+    /// </remarks>
+    private static string Slice(string root, string ns, int depth)
+    {
+        // A namespace outside the root, or an assembly whose types share none: as many levels as
+        // the root has, or one, and then the depth.
+        if (root.Length == 0 || !(ns == root || ns.StartsWith(root + ".", StringComparison.Ordinal)))
+        {
+            int levels = (root.Length == 0 ? 1 : root.Split('.').Length) + depth;
+            return string.Join(".", ns.Split('.').Take(levels));
+        }
+
+        string[] under = ns.Length == root.Length ? Array.Empty<string>() : ns.Substring(root.Length + 1).Split('.');
+        return under.Length == 0 || depth == 0 ? root : root + "." + string.Join(".", under.Take(depth));
+    }
+
+    private static string Percent(double share) =>
+        (share * 100).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "%";
 
     /// <summary>A type without its arguments, array marks or by-reference mark.</summary>
     private static string Head(string type)

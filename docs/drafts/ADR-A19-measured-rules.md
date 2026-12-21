@@ -96,6 +96,25 @@ was written. So the measures count fewer writes than the rules report, and on a 
 two agreed on about half of the unreturned changes each found. The rule is the precise reading
 where acts are declared; the measure is the one that needs no declaration and has a denominator.
 
+**Two more measures close the set: unobserved acts and the tolerance gap.** They are the two
+cross-cutting categories seen from the side of what is missing, where mixed concern sees them in
+the wrong place. An act is observed when it, or a decorator of its contract, records what it did.
+The tolerance gap is arithmetic: every store and integration an act needs inline has an expected
+uptime and a transient error rate, an act succeeds when all of them do, and the product is held
+against what an act must meet. The numbers are defaults (99.95%, 1%, 99.9%) until declared, a
+worse outcome being the safer one to design for, and a finding on defaults says it is.
+
+On the defaults one unretried dependency is 98.95%, below the 99.9% an act must meet. So until
+retries are visible or the numbers are declared, the measure reads close to every act that calls
+a store. That is the arithmetic saying an unretried call does not meet the target, and it is also
+the measure not seeing a retry that a client library or a handler was configured with elsewhere.
+
+**Three readings were wrong on real solutions and are corrected.** A Razor view's compiled class
+was proposed as an act: generated code is now left out, by the source the PDB names. A solution
+with its own logger read as having no mixed concern: a type called a logger is observability, and
+others can be named. And a slice was a namespace, so a feature with sub-namespaces read as
+scattered: a slice is now one level under the assembly's root namespace, with the depth a setting.
+
 ## Alternatives considered
 
 - **Keep whole-graph measures in the report only.** Rejected by the ruling above: the report is
