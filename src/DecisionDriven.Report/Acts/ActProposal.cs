@@ -44,12 +44,14 @@ internal static class ActProposal
     /// <param name="ReachAWrite">How many of them reach a write, on a boundary or not.</param>
     /// <param name="Distance">For every method that reaches a write, by documentation id, how many contracts away it is.</param>
     /// <param name="Reaching">Every method and contract member that reaches a write, as these readers key them.</param>
+    /// <param name="Kinds">What each of them reaches: the kinds of write outside the process.</param>
     internal sealed record Reading(
         IReadOnlyList<Proposed> Acts,
         int Candidates,
         int ReachAWrite,
         IReadOnlyDictionary<string, int> Distance,
-        IReadOnlySet<Key> Reaching);
+        IReadOnlySet<Key> Reaching,
+        IReadOnlyDictionary<Key, SortedSet<string>> Kinds);
 
     /// <summary>A method as these readers follow it: its written type and its name, overloads together.</summary>
     internal readonly record struct Key(Members.TypeKey Type, string Name);
@@ -315,7 +317,7 @@ internal static class ActProposal
             return byAssembly != 0 ? byAssembly : string.CompareOrdinal(a.Ids[0], b.Ids[0]);
         });
 
-        return new Reading(proposed, candidates.Count, reaching, distances, new HashSet<Key>(reach.Keys));
+        return new Reading(proposed, candidates.Count, reaching, distances, new HashSet<Key>(reach.Keys), reach);
     }
 
     private static string? Boundary(

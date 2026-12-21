@@ -35,6 +35,13 @@ consumer that builds with warnings as errors, and are recorded as such.
   counts interfaces with one implementation or one caller (`MeasuredRules.SeamExcessIsMeasured`,
   `UncutInterfacesAreMeasured`;
   [#165](https://github.com/Hafeok/decision-driven-analyzers/issues/165)).
+- **Startup wiring is read, and the tolerance gap is split.** `acts.tolerance-gap` and
+  `acts.unobserved` now count a retry or a record a host wires at startup: resilience handlers
+  on HTTP clients, a database provider's retry, request logging and client instrumentation,
+  each for the kind of write it covers. Two measures say the gap apart:
+  `acts.unretried-dependency` (a dependency nothing retries) and `acts.inline-dependencies`
+  (short of the target with everything retried) (`MeasuredRules.WiringIsRead`;
+  [#175](https://github.com/Hafeok/decision-driven-analyzers/issues/175)).
 - **A declarations file for the act measures.** `--declarations <file>` on the facts and acts
   commands reads `dddecl 1`: stores and integrations by name with the types that reach them, an
   uptime each, whether it was validated and whether the client retries on its own; slices by

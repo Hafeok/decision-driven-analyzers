@@ -78,8 +78,10 @@ second step happens by itself.
 | `acts.mixed-concern` | An act that writes. | One that also calls an observability type or Polly. | None. |
 | `acts.unstated-outcome` | An act that writes or throws. | One that throws and does not return a declared `ActResult`. | None. |
 | `acts.slice-scatter` | A thing some act writes, counted in the assembly that defines it. | Each slice beyond the first whose acts write it. | None. |
-| `acts.unobserved` | An act that writes. | One that neither it nor a decorator of its contract records. | None. |
+| `acts.unobserved` | An act that writes. | One that neither it, a decorator of its contract nor what the host wires records. | None. |
 | `acts.tolerance-gap` | An act that needs at least one dependency. | One whose expected success is below the required success. | None. |
+| `acts.unretried-dependency` | An act that needs at least one dependency. | One with a dependency nothing retries. | None. |
+| `acts.inline-dependencies` | An act that needs at least one dependency. | One whose expected success is below the required success with every dependency retried. | None. |
 
 `MeasuredRules.UnusedInterfaceMembersAreMeasured`, `SeamExcessIsMeasured`,
 `UncutInterfacesAreMeasured`. A tolerance looks like
@@ -142,9 +144,42 @@ rules report may be no site here.
 contract calls Polly or the Microsoft resilience types. An act succeeds when all its dependencies
 do. On the defaults one unretried dependency is 98.95% and two are 97.91%, against 99.9%
 required, and the finding ends `on default inputs`. A retry configured where this does not read,
-a transaction, an outbox and a queue are not seen, so until the numbers are declared the measure
-is close to "acts that call a store with no retry in sight". A [declarations file](declarations-input.md)
+a transaction, an outbox and a queue are not seen. A [declarations file](declarations-input.md)
 gives each store and integration its own uptime and says which clients retry on their own.
+
+**What a host wires is read too.** `MeasuredRules.WiringIsRead`. A retry or a record added at
+startup is in no act and no decorator. It is a call to one of these, from anywhere among the
+assemblies read, to a method of an assembly that was not read:
+
+| Wiring | Kind of write it covers | As |
+| --- | --- | --- |
+| `AddStandardResilienceHandler`, `AddResilienceHandler`, `AddStandardHedgingHandler`, `AddPolicyHandler`, `AddTransientHttpErrorPolicy` | the network | retry |
+| `EnableRetryOnFailure`, `CreateExecutionStrategy`, an Aspire `Add...DbContext` | a database | retry |
+| a client under `Azure.`, `Amazon.` or `Google.Cloud.` | a cloud service | retry, without being told to |
+| `AddAspNetCoreInstrumentation`, `UseSerilogRequestLogging`, `UseHttpLogging`, `UseW3CLogging` | the response | record |
+| `AddHttpClientInstrumentation`, `AddGrpcClientInstrumentation` | the network | record |
+| `AddEntityFrameworkCoreInstrumentation`, `AddSqlClientInstrumentation`, `AddRedisInstrumentation`, Npgsql's `AddNpgsql` on a tracer, an Aspire `Add...DbContext` | a database | record |
+| `AddApplicationInsightsTelemetry`, `UseAzureMonitor` | the response, the network, a database, a cloud service | record |
+
+Wiring found in an assembly covers the assemblies that reference it, which are the hosts that use
+it, and everything those reference. A dependency is retried where every kind of write reached
+through it is covered, and an act is observed where every kind of write it reaches is.
+
+This is generous in three ways, and each is a way to read too few sites. A library two hosts
+share reads as covered when one of them wires a thing. What a registration was configured to do
+is not read, so a handler with its retry turned off counts. And a cloud client retries what it
+judges safe to retry, which is not every call. A file, another process and a change to the act's
+own state are covered by no wiring.
+
+**The gap is said in two more numbers**, over the same acts:
+
+| Measure | A site | What it says |
+| --- | --- | --- |
+| `acts.unretried-dependency` | An act with a dependency nothing retries. | A retry is missing. Adding one may close the gap. |
+| `acts.inline-dependencies` | An act that falls short with every dependency retried. | No retry closes it. A dependency has to leave the act. |
+
+On the defaults two inline dependencies, both retried, are 99.88% against 99.9% required, so the
+second measure is "acts with two or more dependencies inline" until the numbers are declared.
 
 A tolerance on one is a decision like any other:
 

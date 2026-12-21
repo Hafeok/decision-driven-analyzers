@@ -119,6 +119,17 @@ An uptime that nobody validated is used only where it is lower than the default,
 published figure is a promise and designing for the worse outcome is the safer error
 (`MeasureInputsAreDeclared`).
 
+**Wiring is read, because that is where the retry is.** On real solutions the tolerance gap read
+every act with a dependency, and the reason was the reader: a resilience handler on every HTTP
+client and a provider's retry on failure are added once at startup, and instrumentation the same
+way. They are now read as a closed list of registration calls, each covering a kind of write, and
+they cover the hosts that use the assembly they were found in and what those reference. On a
+solution that wires resilience and instrumentation at its host the tolerance gap fell from every
+act with a dependency to one in seven, and unobserved acts from two thirds to under a third. The
+gap is also said apart in two numbers, because they ask for different work: a dependency nothing
+retries wants a retry, and an act that falls short with everything retried wants a dependency
+taken out of it (`WiringIsRead`).
+
 **Three readings were wrong on real solutions and are corrected.** A Razor view's compiled class
 was proposed as an act: generated code is now left out, by the source the PDB names. A solution
 with its own logger read as having no mixed concern: a type called a logger is observability, and

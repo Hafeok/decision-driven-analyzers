@@ -49,6 +49,10 @@ internal static class ActMeasures
 
     internal const string ToleranceGap = "acts.tolerance-gap";
 
+    internal const string UnretriedDependency = "acts.unretried-dependency";
+
+    internal const string InlineDependencies = "acts.inline-dependencies";
+
     private static readonly string[] NoResult = { "System.Void", "System.Threading.Tasks.Task", "System.Threading.Tasks.ValueTask" };
 
     private static readonly string[] ExemptThrows =
@@ -134,15 +138,19 @@ internal static class ActMeasures
         ISet<string> baseline,
         ISet<string> acts,
         ISet<string> handsOver,
-        IReadOnlySet<ActProposal.Key> reaching,
+        ActProposal.Reading reading,
+        Wiring wiring,
         FactsOptions options)
     {
+        IReadOnlySet<ActProposal.Key> reaching = reading.Reaching;
         facts.Decide[UnreturnedChange] = "return what the act changed, in the result it returns";
         facts.Decide[WriteSpread] = "give each thing its own act";
         facts.Decide[MixedConcern] = "move the concern to an act of its own around this one";
         facts.Decide[UnstatedOutcome] = "return a result that says how the act ended";
         facts.Decide[SliceScatter] = "write the thing from one slice, and let the others ask that slice";
         facts.Decide[Unobserved] = "record what the act did, in an act of its own around this one";
+        facts.Decide[UnretriedDependency] = "retry what is transient, around the act or where the client is wired";
+        facts.Decide[InlineDependencies] = "take a dependency out of the act, behind a transaction, an outbox or a queue";
         facts.Decide[ToleranceGap] = "retry what is transient, and take what cannot stay inline behind a transaction, an outbox or a queue";
 
         // Every written type, by the name a signature gives it, with the assembly that defines it.
@@ -258,7 +266,7 @@ internal static class ActMeasures
 
             // unreturned, spread, mixed, unstated: sites then opportunities; then unobserved and the
             // tolerance gap, sites then opportunities each.
-            int[] tally = new int[12];
+            int[] tally = new int[14];
             counts[assembly.Name] = tally;
 
             foreach (TypeDefinitionHandle typeHandle in reader.TypeDefinitions.OrderBy(h => TypeNames.Of(reader, h), StringComparer.Ordinal))
@@ -380,6 +388,18 @@ internal static class ActMeasures
                             tolerated |= around.Concerns.Contains("tolerance");
                         }
 
+                        // What the act reaches outside the process, itself or through what it calls.
+                        SortedSet<string> reached = new SortedSet<string>(all.Outside, StringComparer.Ordinal);
+
+                        if (reading.Kinds.TryGetValue(key, out SortedSet<string>? through0))
+                        {
+                            reached.UnionWith(through0);
+                        }
+
+                        // Recorded by the host where every kind of write the act reaches is one
+                        // that something wired records.
+                        observed |= reached.Count > 0 && reached.IsSubsetOf(wiring.Observed(assembly.Name));
+
                         if (!observed)
                         {
                             tally[8]++;
@@ -390,35 +410,79 @@ internal static class ActMeasures
                         // reaches a write, and each kind of thing outside the process it writes itself.
                         // A declared store or integration is one dependency however many types reach it.
                         Dictionary<string, Declarations.Dependency?> needs = new Dictionary<string, Declarations.Dependency?>(StringComparer.Ordinal);
+                        HashSet<string> wired = new HashSet<string>(StringComparer.Ordinal);
+                        ISet<string> retriedKinds = wiring.Retried(assembly.Name);
+                        bool Wired(string kind) => retriedKinds.Contains(kind) || Wiring.RetriesByDefault(kind);
 
                         foreach (string kind in all.Outside)
                         {
                             needs[kind] = options.Declared.Dependencies.FirstOrDefault(dependency => dependency.Name == kind);
+
+                            if (Wired(kind))
+                            {
+                                wired.Add(kind);
+                            }
                         }
 
-                        foreach (Members.TypeKey contract in all.Calls.Where(call => contracts.Contains(call.Type) && reaching.Contains(call)).Select(call => call.Type).Distinct())
+                        foreach (IGrouping<Members.TypeKey, ActProposal.Key> contract in all.Calls
+                            .Where(call => contracts.Contains(call.Type) && reaching.Contains(call))
+                            .GroupBy(call => call.Type))
                         {
-                            Declarations.Dependency? known = options.Declared.For(contract.FullName.Replace('+', '.'));
-                            needs[known?.Name ?? contract.FullName] = known;
+                            Declarations.Dependency? known = options.Declared.For(contract.Key.FullName.Replace('+', '.'));
+                            string dependency = known?.Name ?? contract.Key.FullName;
+                            needs[dependency] = known;
+
+                            // Retried where every kind of write the called members reach is.
+                            if (contract.SelectMany(call => reading.Kinds[call]).All(Wired))
+                            {
+                                wired.Add(dependency);
+                            }
                         }
 
                         if (needs.Count > 0)
                         {
                             tally[11]++;
                             double expected = 1;
+                            double atBest = 1;
                             bool onDefaults = options.NumbersOnDefaults;
                             int retried = 0;
+                            List<string> bare = new List<string>();
 
-                            foreach (Declarations.Dependency? known in needs.Values)
+                            foreach (KeyValuePair<string, Declarations.Dependency?> need in needs.OrderBy(pair => pair.Key, StringComparer.Ordinal))
                             {
+                                Declarations.Dependency? known = need.Value;
+
                                 // An uptime nobody validated never raises the expectation.
                                 double uptime = known?.Uptime is { } said
                                     ? (known.Validated ? said : Math.Min(said, options.Uptime))
                                     : options.Uptime;
-                                bool again = tolerated || known?.Retries == true;
+                                bool again = tolerated || known?.Retries == true || wired.Contains(need.Key);
                                 onDefaults &= known?.Uptime is null && options.UptimeOnDefault;
                                 retried += again ? 1 : 0;
                                 expected *= uptime * (1 - Math.Pow(options.TransientError, again ? 2 : 1));
+                                atBest *= uptime * (1 - Math.Pow(options.TransientError, 2));
+
+                                if (!again)
+                                {
+                                    bare.Add(need.Key.IndexOf(' ') < 0 ? Short(need.Key) : need.Key);
+                                }
+                            }
+
+                            string defaults = onDefaults ? ", on default inputs" : string.Empty;
+
+                            if (bare.Count > 0)
+                            {
+                                tally[12]++;
+                                Site(UnretriedDependency, "'" + name + "' needs " + string.Join(", ", bare) + ", and nothing that was read retries it");
+                            }
+
+                            if (atBest < options.RequiredSuccess)
+                            {
+                                tally[13]++;
+                                Site(
+                                    InlineDependencies,
+                                    "'" + name + "' needs " + needs.Count + " dependencies inline: " + Percent(atBest) + " expected with every one retried, against "
+                                    + Percent(options.RequiredSuccess) + " required" + defaults);
                             }
 
                             if (expected < options.RequiredSuccess)
@@ -430,7 +494,7 @@ internal static class ActMeasures
                                     "'" + name + "' needs " + dependencies + (dependencies == 1 ? " dependency" : " dependencies") + " inline, "
                                     + (retried == dependencies ? "retried" : retried == 0 ? "with no retry seen" : retried + " retried")
                                     + ": " + Percent(expected) + " expected against "
-                                    + Percent(options.RequiredSuccess) + " required" + (onDefaults ? ", on default inputs" : string.Empty));
+                                    + Percent(options.RequiredSuccess) + " required" + defaults);
                             }
                         }
                     }
@@ -484,6 +548,8 @@ internal static class ActMeasures
             facts.Measures.Add(new MeasureFact(SliceScatter, assembly.Name, scatter[assembly.Name][0], scatter[assembly.Name][1], 0));
             facts.Measures.Add(new MeasureFact(Unobserved, assembly.Name, tally[8], tally[9], 0));
             facts.Measures.Add(new MeasureFact(ToleranceGap, assembly.Name, tally[10], tally[11], 0));
+            facts.Measures.Add(new MeasureFact(UnretriedDependency, assembly.Name, tally[12], tally[11], 0));
+            facts.Measures.Add(new MeasureFact(InlineDependencies, assembly.Name, tally[13], tally[11], 0));
         }
     }
 
