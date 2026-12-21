@@ -242,7 +242,7 @@ internal static class ActMeasures
                         bodies[owner] = body = new Body();
                     }
 
-                    Read(assembly, il, owner, body, writtenKeys, options.Observability);
+                    Read(assembly, il, owner, body, writtenKeys, options);
                 }
             }
         }
@@ -353,7 +353,8 @@ internal static class ActMeasures
                             Site(MixedConcern, "'" + name + "' writes, and carries " + string.Join(" and ", all.Concerns) + " inline");
                         }
 
-                        string slice = Slice(roots[assembly.Name], Namespace(typeName), options.SliceDepth);
+                        string slice = options.Declared.SliceOf(Namespace(typeName))
+                            ?? Slice(roots[assembly.Name], Namespace(typeName), options.SliceDepth);
                         foreach (string thing in things)
                         {
                             if (!slices.TryGetValue(thing, out SortedSet<string>? writers))
@@ -387,23 +388,49 @@ internal static class ActMeasures
 
                         // What the act needs to answer for it to succeed: each contract it calls that
                         // reaches a write, and each kind of thing outside the process it writes itself.
-                        int dependencies = all.Outside.Count
-                            + all.Calls.Where(call => contracts.Contains(call.Type) && reaching.Contains(call)).Select(call => call.Type).Distinct().Count();
+                        // A declared store or integration is one dependency however many types reach it.
+                        Dictionary<string, Declarations.Dependency?> needs = new Dictionary<string, Declarations.Dependency?>(StringComparer.Ordinal);
 
-                        if (dependencies > 0)
+                        foreach (string kind in all.Outside)
+                        {
+                            needs[kind] = options.Declared.Dependencies.FirstOrDefault(dependency => dependency.Name == kind);
+                        }
+
+                        foreach (Members.TypeKey contract in all.Calls.Where(call => contracts.Contains(call.Type) && reaching.Contains(call)).Select(call => call.Type).Distinct())
+                        {
+                            Declarations.Dependency? known = options.Declared.For(contract.FullName.Replace('+', '.'));
+                            needs[known?.Name ?? contract.FullName] = known;
+                        }
+
+                        if (needs.Count > 0)
                         {
                             tally[11]++;
-                            double each = options.Uptime * (1 - Math.Pow(options.TransientError, tolerated ? 2 : 1));
-                            double expected = Math.Pow(each, dependencies);
+                            double expected = 1;
+                            bool onDefaults = options.NumbersOnDefaults;
+                            int retried = 0;
+
+                            foreach (Declarations.Dependency? known in needs.Values)
+                            {
+                                // An uptime nobody validated never raises the expectation.
+                                double uptime = known?.Uptime is { } said
+                                    ? (known.Validated ? said : Math.Min(said, options.Uptime))
+                                    : options.Uptime;
+                                bool again = tolerated || known?.Retries == true;
+                                onDefaults &= known?.Uptime is null && options.UptimeOnDefault;
+                                retried += again ? 1 : 0;
+                                expected *= uptime * (1 - Math.Pow(options.TransientError, again ? 2 : 1));
+                            }
 
                             if (expected < options.RequiredSuccess)
                             {
                                 tally[10]++;
+                                int dependencies = needs.Count;
                                 Site(
                                     ToleranceGap,
                                     "'" + name + "' needs " + dependencies + (dependencies == 1 ? " dependency" : " dependencies") + " inline, "
-                                    + (tolerated ? "retried" : "with no retry seen") + ": " + Percent(expected) + " expected against "
-                                    + Percent(options.RequiredSuccess) + " required" + (options.OnDefaults ? ", on default inputs" : string.Empty));
+                                    + (retried == dependencies ? "retried" : retried == 0 ? "with no retry seen" : retried + " retried")
+                                    + ": " + Percent(expected) + " expected against "
+                                    + Percent(options.RequiredSuccess) + " required" + (onDefaults ? ", on default inputs" : string.Empty));
                             }
                         }
                     }
@@ -466,7 +493,7 @@ internal static class ActMeasures
         ActProposal.Key owner,
         Body body,
         HashSet<Members.TypeKey> written,
-        IReadOnlyList<string> observability)
+        FactsOptions options)
     {
         MetadataReader reader = assembly.Reader;
         bool constructing = owner.Name is ".ctor" or ".cctor";
@@ -508,12 +535,12 @@ internal static class ActMeasures
                     body.Calls.Add(new ActProposal.Key(calledType, calledName));
                 }
 
-                if (OutsideWrites.Kind(calledType.FullName, calledName) is { } kind)
+                if (OutsideWrites.Kind(calledType.FullName, calledName, options.Declared) is { } kind)
                 {
                     body.Outside.Add(kind);
                 }
 
-                if (Concern(calledType.FullName, observability) is { } concern)
+                if (Concern(calledType.FullName, options) is { } concern)
                 {
                     body.Concerns.Add(concern);
                 }
@@ -683,7 +710,7 @@ internal static class ActMeasures
     /// type that is called a logger, which is how a solution's own one is found without being
     /// named, and whatever the command line adds.
     /// </remarks>
-    private static string? Concern(string type, IReadOnlyList<string> observability)
+    private static string? Concern(string type, FactsOptions options)
     {
         string simple = Head(type.Substring(Math.Max(type.LastIndexOf('.'), type.LastIndexOf('+')) + 1));
 
@@ -695,7 +722,8 @@ internal static class ActMeasures
             || type.StartsWith("log4net.", StringComparison.Ordinal)
             || type.StartsWith("OpenTelemetry.", StringComparison.Ordinal)
             || simple.EndsWith("Logger", StringComparison.Ordinal)
-            || observability.Any(prefix => type.StartsWith(prefix, StringComparison.Ordinal)))
+            || options.Observability.Any(prefix => type.StartsWith(prefix, StringComparison.Ordinal))
+            || options.Declared.Observes.Any(prefix => Declarations.Under(type, prefix)))
         {
             return "observability";
         }
@@ -703,6 +731,7 @@ internal static class ActMeasures
         return type.StartsWith("Polly.", StringComparison.Ordinal)
             || type.StartsWith("Microsoft.Extensions.Resilience.", StringComparison.Ordinal)
             || type.StartsWith("Microsoft.Extensions.Http.Resilience.", StringComparison.Ordinal)
+            || options.Declared.Retries.Any(prefix => Declarations.Under(type, prefix))
             ? "tolerance"
             : null;
     }

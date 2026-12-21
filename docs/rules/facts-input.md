@@ -30,6 +30,7 @@ their portable PDBs. It builds nothing, restores nothing and runs nothing.
 decisiondriven-report facts --assembly <file-or-directory>... [--repo <dir>] [--out <file>]
                             [--baseline <facts-file>] [--watch]
                             [--acts <file-or-directory>] [--within <contracts>]
+                            [--declarations <file>]
 ```
 
 | Option | Default | Effect |
@@ -40,6 +41,7 @@ decisiondriven-report facts --assembly <file-or-directory>... [--repo <dir>] [--
 | `--baseline` | none | An earlier facts file. A site in it is `base`, any other is `new`. With none, every site is `new` and the file has no `baseline` record. |
 | `--watch` | off | Keep running, and write the facts again whenever an assembly changes. |
 | `--acts` | none | A list of acts, or a directory of `*.ddacts`; repeat for more. The `acts.*` measures are over these. A list is measured whether or not it cites a decision. With none, they are over the proposed acts (see [acts input](acts-input.md)). |
+| `--declarations` | none | What the solution declares for the `acts.*` measures: stores and integrations with their uptime, slices, types that observe or retry, and the three numbers (see [declarations input](declarations-input.md)). An option below replaces what the file says. |
 | `--slice-depth` | 1 | How many namespace levels under an assembly's root namespace make a slice. 0 makes the assembly one slice. |
 | `--observability` | none | A type or namespace prefix that is observability, beside the defaults; repeat for more. |
 | `--uptime` | 0.9995 | The expected uptime of every store and integration. |
@@ -141,7 +143,8 @@ contract calls Polly or the Microsoft resilience types. An act succeeds when all
 do. On the defaults one unretried dependency is 98.95% and two are 97.91%, against 99.9%
 required, and the finding ends `on default inputs`. A retry configured where this does not read,
 a transaction, an outbox and a queue are not seen, so until the numbers are declared the measure
-is close to "acts that call a store with no retry in sight".
+is close to "acts that call a store with no retry in sight". A [declarations file](declarations-input.md)
+gives each store and integration its own uptime and says which clients retry on their own.
 
 A tolerance on one is a decision like any other:
 

@@ -61,8 +61,9 @@ internal static class ActProposal
         internal bool Public { get; set; }
     }
 
-    internal static Reading Compute(IReadOnlyList<LoadedAssembly> assemblies)
+    internal static Reading Compute(IReadOnlyList<LoadedAssembly> assemblies, Facts.Declarations? declarations = null)
     {
+        Facts.Declarations declared = declarations ?? Facts.Declarations.None;
         HashSet<Key> defined = new HashSet<Key>();
         Dictionary<Key, Candidate> candidates = new Dictionary<Key, Candidate>();
         Dictionary<Key, List<Key>> implementations = new Dictionary<Key, List<Key>>();
@@ -207,7 +208,7 @@ internal static class ActProposal
 
                     if (!defined.Contains(target))
                     {
-                        if (OutsideWrites.Kind(type.FullName, name) is { } kind)
+                        if (OutsideWrites.Kind(type.FullName, name, declared) is { } kind)
                         {
                             if (!reach.TryGetValue(owner, out SortedSet<string>? kinds))
                             {

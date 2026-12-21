@@ -248,6 +248,9 @@ decisiondriven-report facts --assembly <bin-dir> --out artifacts/decision-driven
 
 It also proposes which methods are acts, for a person to read and declare. See
 [`docs/rules/acts-input.md`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/acts-input.md).
+What the act measures cannot read from an assembly, a solution declares: its stores and
+integrations, its slices and the numbers of the tolerance arithmetic. See
+[`docs/rules/declarations-input.md`](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/declarations-input.md).
 
 ```
 decisiondriven-report acts --assembly <bin-dir> --out artifacts/acts

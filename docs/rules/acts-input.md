@@ -51,6 +51,7 @@ neither has no acts, and every act rule is silent in it.
 
 ```
 decisiondriven-report acts --assembly <file-or-directory> [--assembly ...] [--out <directory>] [--within <contracts>]
+                           [--declarations <file>]
 ```
 
 It reads built assemblies, as the facts command does, and writes `<assembly>.ddacts` for every
@@ -65,7 +66,8 @@ A method is proposed when both hold.
 | It reaches a write outside the process | Through what it calls, and through every implementation that was read of a contract it calls. |
 | It stands on a boundary | Another assembly calls it; it implements a contract that was read; it is handed over as a delegate; or nothing that was read calls it. |
 
-A write outside the process is a closed list of framework calls:
+A write outside the process is a closed list of framework calls, and whatever a
+[declarations file](declarations-input.md) names as a store or an integration:
 
 | What | Calls |
 | --- | --- |

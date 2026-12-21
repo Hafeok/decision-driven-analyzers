@@ -11,6 +11,7 @@ internal sealed class FactsOptions
         "usage: decisiondriven-report facts --assembly <file-or-directory> [--assembly ...] [--repo <dir>]\n"
         + "                                   [--out <file>] [--baseline <facts-file>] [--watch]\n"
         + "                                   [--acts <file-or-directory>] [--within <contracts>]\n"
+        + "                                   [--declarations <file>]\n"
         + "\n"
         + "  --assembly  a built assembly, or a directory whose *.dll are read; repeat for more\n"
         + "  --repo      the repository root, for source paths a deterministic build mapped (default: the current directory)\n"
@@ -19,6 +20,7 @@ internal sealed class FactsOptions
         + "  --watch     keep running, and write the facts again whenever an assembly changes\n"
         + "  --acts      a list of acts, or a directory of them; without it the acts measured are the proposed ones\n"
         + "  --within    with no --acts: how many contracts may stand between a proposed act and its write (default: 1)\n"
+        + "  --declarations     a declarations file: stores, integrations, slices, concerns and numbers (docs/rules/declarations-input.md)\n"
         + "  --slice-depth      how many namespace levels under an assembly's root namespace make a slice (default: 1)\n"
         + "  --observability    a type or namespace prefix that is observability, beside the defaults; repeat for more\n"
         + "  --uptime           expected uptime of every store and integration (default: 0.9995)\n"
@@ -40,6 +42,9 @@ internal sealed class FactsOptions
 
     internal int Within { get; private set; } = DecisionDriven.Report.Acts.ActsCommand.DefaultWithin;
 
+    /// <summary>What the solution declares, or nothing.</summary>
+    internal Declarations Declared { get; private set; } = Declarations.None;
+
     internal int SliceDepth { get; private set; } = 1;
 
     /// <summary>Type or namespace prefixes that are observability, beside the defaults.</summary>
@@ -52,13 +57,19 @@ internal sealed class FactsOptions
 
     internal double TransientError { get; private set; } = 0.01;
 
-    /// <summary>True when none of the three numbers was given: the result is on defaults, and says so.</summary>
-    internal bool OnDefaults { get; private set; } = true;
+    /// <summary>True when neither required success nor the transient error rate was given.</summary>
+    internal bool NumbersOnDefaults { get; private set; } = true;
+
+    /// <summary>True when no uptime for every store and integration was given.</summary>
+    internal bool UptimeOnDefault { get; private set; } = true;
 
     /// <summary>Parses the arguments after <c>facts</c>, or returns the reason they could not be.</summary>
     internal static (FactsOptions? Options, string? Error) Parse(IReadOnlyList<string> args)
     {
         FactsOptions options = new FactsOptions();
+        double? uptime = null;
+        double? required = null;
+        double? transient = null;
 
         for (int i = 0; i < args.Count; i++)
         {
@@ -116,6 +127,21 @@ internal sealed class FactsOptions
                     }
 
                     break;
+                case "--declarations":
+                    if (!System.IO.File.Exists(value))
+                    {
+                        return (null, "Not a declarations file: " + value + ".");
+                    }
+
+                    (Declarations? declared, string? unread) = Declarations.Parse(System.IO.File.ReadAllText(value));
+
+                    if (declared is null)
+                    {
+                        return (null, "Not a declarations file: " + value + ": " + unread + ".");
+                    }
+
+                    options.Declared = declared;
+                    break;
                 case "--observability":
                     options.Observability.Add(value);
                     break;
@@ -128,19 +154,17 @@ internal sealed class FactsOptions
                         return (null, arg + " needs a number from 0 to 1, and got " + value + ".");
                     }
 
-                    options.OnDefaults = false;
-
                     if (arg == "--uptime")
                     {
-                        options.Uptime = share;
+                        uptime = share;
                     }
                     else if (arg == "--required-success")
                     {
-                        options.RequiredSuccess = share;
+                        required = share;
                     }
                     else
                     {
-                        options.TransientError = share;
+                        transient = share;
                     }
 
                     break;
@@ -153,6 +177,13 @@ internal sealed class FactsOptions
         {
             return (null, "Nothing to read: give at least one --assembly.");
         }
+
+        // The command line says it last, the declarations before it, and the defaults where neither does.
+        options.NumbersOnDefaults = (required ?? options.Declared.RequiredSuccess) is null && (transient ?? options.Declared.TransientError) is null;
+        options.UptimeOnDefault = (uptime ?? options.Declared.Uptime) is null;
+        options.Uptime = uptime ?? options.Declared.Uptime ?? options.Uptime;
+        options.RequiredSuccess = required ?? options.Declared.RequiredSuccess ?? options.RequiredSuccess;
+        options.TransientError = transient ?? options.Declared.TransientError ?? options.TransientError;
 
         return (options, null);
     }
