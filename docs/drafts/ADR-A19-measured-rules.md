@@ -82,6 +82,20 @@ the page says what the count leaves out.
 **Missing facts are said** (DD0031). A build in which an accepted tolerance needs facts and
 none were supplied fails and names the measure.
 
+**Single responsibility is measured as well as ruled.** DD0024 to DD0027 say, at an act, that it
+does not return what it changed or writes two things. They cannot say what share of an assembly's
+acts do, because the denominator, the acts that write, is nobody's finding. The facts command
+counts both from what was built, as five measures: unreturned change, write spread, mixed
+concern, unstated outcome and slice scatter. A decision sets a tolerance on a measure and the
+measured rules report against it, so a codebase that is not there yet can hold its share and
+refuse new sites, where the act rules alone would be all or nothing.
+
+The measures read a built assembly, and it keeps less than a compilation does. What a collection
+call was made on is not in the instruction, and neither is whether a field passed by reference
+was written. So the measures count fewer writes than the rules report, and on a real solution the
+two agreed on about half of the unreturned changes each found. The rule is the precise reading
+where acts are declared; the measure is the one that needs no declaration and has a denominator.
+
 ## Alternatives considered
 
 - **Keep whole-graph measures in the report only.** Rejected by the ruling above: the report is

@@ -39,9 +39,14 @@ internal static class ActProposal
     internal sealed record Proposed(string Assembly, IReadOnlyList<string> Ids, string Boundary, IReadOnlyList<string> Writes, int Contracts);
 
     /// <summary>What was read, for the summary line.</summary>
-    internal sealed record Reading(IReadOnlyList<Proposed> Acts, int Candidates, int ReachAWrite);
+    /// <param name="Acts">The methods on a boundary that reach a write.</param>
+    /// <param name="Candidates">How many methods could have been an act.</param>
+    /// <param name="ReachAWrite">How many of them reach a write, on a boundary or not.</param>
+    /// <param name="Distance">For every method that reaches a write, by documentation id, how many contracts away it is.</param>
+    internal sealed record Reading(IReadOnlyList<Proposed> Acts, int Candidates, int ReachAWrite, IReadOnlyDictionary<string, int> Distance);
 
-    private readonly record struct Key(Members.TypeKey Type, string Name);
+    /// <summary>A method as these readers follow it: its written type and its name, overloads together.</summary>
+    internal readonly record struct Key(Members.TypeKey Type, string Name);
 
     private sealed class Candidate
     {
@@ -267,6 +272,7 @@ internal static class ActProposal
         }
 
         List<Proposed> proposed = new List<Proposed>();
+        Dictionary<string, int> distances = new Dictionary<string, int>(StringComparer.Ordinal);
         int reaching = 0;
 
         foreach (KeyValuePair<Key, Candidate> pair in candidates)
@@ -279,6 +285,11 @@ internal static class ActProposal
             }
 
             reaching++;
+
+            foreach (string id in pair.Value.Ids)
+            {
+                distances[id] = distance[key];
+            }
 
             if (Boundary(key, pair.Value, callers, handedOver, implementing) is { } boundary)
             {
@@ -297,7 +308,7 @@ internal static class ActProposal
             return byAssembly != 0 ? byAssembly : string.CompareOrdinal(a.Ids[0], b.Ids[0]);
         });
 
-        return new Reading(proposed, candidates.Count, reaching);
+        return new Reading(proposed, candidates.Count, reaching, distances);
     }
 
     private static string? Boundary(
@@ -335,7 +346,7 @@ internal static class ActProposal
         && name.IndexOf('<') < 0;
 
     /// <summary>The method a body was written in.</summary>
-    private static Key Owner(LoadedAssembly assembly, MethodDefinition method)
+    internal static Key Owner(LoadedAssembly assembly, MethodDefinition method)
     {
         MetadataReader reader = assembly.Reader;
         TypeDefinitionHandle declaring = method.GetDeclaringType();

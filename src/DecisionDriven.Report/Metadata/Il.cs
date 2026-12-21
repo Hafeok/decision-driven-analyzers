@@ -105,15 +105,14 @@ internal static class Il
                     found.Add((code, MetadataTokens.EntityHandle(il.ReadInt32())));
                     continue;
 
-                // The field instructions carry a token too, and are read past here.
+                // ldfld, ldflda, stfld, ldsfld, ldsflda, stsfld: the token names a field.
                 case 0x7B:
                 case 0x7C:
                 case 0x7D:
                 case 0x7E:
                 case 0x7F:
                 case 0x80:
-                    il.Offset += 4;
-                    found.Add((code, default));
+                    found.Add((code, MetadataTokens.EntityHandle(il.ReadInt32())));
                     continue;
 
                 case 0x45:

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using DecisionDriven.Analyzers.Facts;
+using DecisionDriven.Report.Acts;
 using DecisionDriven.Report.Metadata;
 
 namespace DecisionDriven.Report.Facts;
@@ -157,6 +158,19 @@ internal static class FactsCommand
 
             UnusedMembers.Compute(assemblies, facts, baseline);
             Seam.Compute(assemblies, facts, baseline);
+
+            ActProposal.Reading reading = ActProposal.Compute(assemblies);
+
+            if (ActMeasures.ActsToMeasure(reading, options, errors) is not { } acts)
+            {
+                return 1;
+            }
+
+            HashSet<string> handsOver = new HashSet<string>(
+                reading.Distance.Where(pair => pair.Value <= options.Within).Select(pair => pair.Key),
+                StringComparer.Ordinal);
+
+            ActMeasures.Compute(assemblies, facts, baseline, acts, handsOver);
 
             string text = facts.Write();
             string target = Path.GetFullPath(options.Out);

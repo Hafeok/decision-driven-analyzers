@@ -35,6 +35,12 @@ consumer that builds with warnings as errors, and are recorded as such.
   counts interfaces with one implementation or one caller (`MeasuredRules.SeamExcessIsMeasured`,
   `UncutInterfacesAreMeasured`;
   [#165](https://github.com/Hafeok/decision-driven-analyzers/issues/165)).
+- **Single responsibility as measures.** `decisiondriven-report facts` writes
+  `acts.unreturned-change`, `acts.write-spread`, `acts.mixed-concern`, `acts.unstated-outcome` and
+  `acts.slice-scatter`: sites over the acts that write, for the acts in the lists given with
+  `--acts` or the proposed ones. A decision sets a tolerance on one and DD0029 to DD0031 report
+  against it (`MeasuredRules.SingleResponsibilityIsMeasured`;
+  [#169](https://github.com/Hafeok/decision-driven-analyzers/issues/169)).
 - **Acts one method at a time, and a command that proposes them.** A list of acts (`ddacts 1`,
   an `AdditionalFile` marked `DdActs`) names acts by documentation id, beside the namespaces
   `[Acts]` names. It declares them only when it cites a decision. `decisiondriven-report acts`
