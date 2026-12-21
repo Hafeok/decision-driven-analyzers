@@ -779,9 +779,12 @@ internal static class ActMeasures
     /// </remarks>
     private static string Slice(string root, string ns, int depth)
     {
+        // A namespace outside the root, or an assembly whose types share none: as many levels as
+        // the root has, or one, and then the depth.
         if (root.Length == 0 || !(ns == root || ns.StartsWith(root + ".", StringComparison.Ordinal)))
         {
-            return string.Join(".", ns.Split('.').Take(Math.Max(depth, 1)));
+            int levels = (root.Length == 0 ? 1 : root.Split('.').Length) + depth;
+            return string.Join(".", ns.Split('.').Take(levels));
         }
 
         string[] under = ns.Length == root.Length ? Array.Empty<string>() : ns.Substring(root.Length + 1).Split('.');

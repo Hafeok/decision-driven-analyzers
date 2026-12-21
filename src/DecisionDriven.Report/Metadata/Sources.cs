@@ -73,7 +73,13 @@ internal static class Sources
     /// </remarks>
     internal static bool IsGenerated(LoadedAssembly assembly, MethodDefinitionHandle handle)
     {
-        if (OfMethod(assembly, handle) is not { Length: > 0 } path)
+        // An async method's own body has no source: its lines are in the state machine. The file
+        // the type was written in says the same thing.
+        string? path = OfMethod(assembly, handle) is { Length: > 0 } own
+            ? own
+            : OfType(assembly, assembly.Reader.GetMethodDefinition(handle).GetDeclaringType());
+
+        if (path is not { Length: > 0 })
         {
             return false;
         }

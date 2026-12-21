@@ -158,7 +158,9 @@ public sealed class ActProposalTests
                 new Dictionary<string, string>
                 {
                     [scratch.PathOf("Service.cs")] = Service,
-                    [scratch.PathOf("obj/Wipe.g.cs")] = "namespace Fix.Service { public static class Generated { public static void Wipe(string name) => System.IO.File.Delete(name); } }",
+                    [scratch.PathOf("obj/Wipe.g.cs")] =
+                        "namespace Fix.Service { public static class Generated { public static void Wipe(string name) => System.IO.File.Delete(name);\n"
+                        + "  public static async System.Threading.Tasks.Task WipeAsync(string name) { await System.Threading.Tasks.Task.Yield(); System.IO.File.Delete(name); } } }",
                 },
                 new[] { store });
         }
