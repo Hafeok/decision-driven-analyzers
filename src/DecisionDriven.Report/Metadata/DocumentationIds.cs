@@ -75,6 +75,14 @@ internal static class DocumentationIds
     internal static System.Collections.Immutable.ImmutableArray<string> ParameterTypes(MetadataReader reader, MethodDefinitionHandle handle) =>
         reader.GetMethodDefinition(handle).DecodeSignature(Provider.Instance, genericContext: null).ParameterTypes;
 
+    /// <summary>A method's return type, in documentation-id form.</summary>
+    internal static string ReturnType(MetadataReader reader, MethodDefinitionHandle handle) =>
+        reader.GetMethodDefinition(handle).DecodeSignature(Provider.Instance, genericContext: null).ReturnType;
+
+    /// <summary>A field's type, in documentation-id form.</summary>
+    internal static string FieldType(MetadataReader reader, FieldDefinitionHandle handle) =>
+        reader.GetFieldDefinition(handle).DecodeSignature(Provider.Instance, genericContext: null);
+
     /// <summary>A namespace, which is what a <c>[DomainModel]</c> citation is about.</summary>
     internal static string Namespace(string name) => "N:" + name;
 

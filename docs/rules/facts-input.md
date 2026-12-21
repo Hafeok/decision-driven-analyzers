@@ -29,6 +29,7 @@ their portable PDBs. It builds nothing, restores nothing and runs nothing.
 ```
 decisiondriven-report facts --assembly <file-or-directory>... [--repo <dir>] [--out <file>]
                             [--baseline <facts-file>] [--watch]
+                            [--acts <file-or-directory>] [--within <contracts>]
 ```
 
 | Option | Default | Effect |
@@ -38,6 +39,8 @@ decisiondriven-report facts --assembly <file-or-directory>... [--repo <dir>] [--
 | `--out` | `artifacts/decision-driven.ddfacts` | The facts file, one for all the assemblies read. It is left alone when nothing in it changed. |
 | `--baseline` | none | An earlier facts file. A site in it is `base`, any other is `new`. With none, every site is `new` and the file has no `baseline` record. |
 | `--watch` | off | Keep running, and write the facts again whenever an assembly changes. |
+| `--acts` | none | A list of acts, or a directory of `*.ddacts`; repeat for more. The `acts.*` measures are over these. A list is measured whether or not it cites a decision. With none, they are over the proposed acts (see [acts input](acts-input.md)). |
+| `--within` | 1 | With no `--acts`: how many contracts may stand between a proposed act and its write. It is also how far an act may be from a write outside the process and still count as writing. |
 
 Point every project at the one file, in `Directory.Build.props`:
 
@@ -63,6 +66,11 @@ second step happens by itself.
 
 | `seam.excess` | A unit of what an interface costs as it stands: its seam, and what is left to each calling type. | A unit of that cost above the best nearby structure found. | The seam of an interface nothing that was read calls. |
 | `seam.uncut-interfaces` | An interface that something read calls. | One with at most one implementation or at most one calling type. | An interface nothing that was read calls. |
+| `acts.unreturned-change` | An act that writes, or takes a by-reference parameter. | One that changes its own state and returns `void`, `Task` or `ValueTask`; takes a `ref`, or an `out` without returning `bool`; or changes what a parameter holds. | None. |
+| `acts.write-spread` | An act that writes. | One that writes more than one thing. | None. |
+| `acts.mixed-concern` | An act that writes. | One that also calls an observability type or Polly. | None. |
+| `acts.unstated-outcome` | An act that writes or throws. | One that throws and does not return a declared `ActResult`. | None. |
+| `acts.slice-scatter` | A thing some act writes, counted in the assembly that defines it. | Each namespace beyond the first whose acts write it. | None. |
 
 `MeasuredRules.UnusedInterfaceMembersAreMeasured`, `SeamExcessIsMeasured`,
 `UncutInterfacesAreMeasured`. A tolerance looks like
@@ -96,6 +104,33 @@ The finding is at the interface:
 It is a search over nearby structures and not a proof. It does not read null checks on what a
 member returned, does not weight a caller by how often it changes, and sees only the callers in the
 assemblies it was given.
+
+### How the `acts.*` measures read
+
+`MeasuredRules.SingleResponsibilityIsMeasured`. They are single responsibility as shares: DD0024
+to DD0027 report at an act, and these count how many of an assembly's acts they would.
+
+| Term | How it is read from a built assembly |
+| --- | --- |
+| An act | A method in a list given with `--acts`, or a proposed one. |
+| It writes | It stores to an instance field, or calls a property setter, of its own instance or of a type it takes as a parameter or keeps in a field; or it reaches a write outside the process within `--within` contracts. A private method's writes are its caller's, and so are a lambda's and an async method's. |
+| A thing | The act's own instance, or a type written in the assemblies read. |
+| A slice | The namespace of the act's type. |
+| It throws | A `throw` of anything but an argument exception, `UnreachableException`, `NotImplementedException` or `NotSupportedException`. A rethrow is not one. |
+
+Sites are at the act's method, and for slice scatter at the thing's type.
+
+These read less than the rules do. A call on a collection is not read, because what it was called
+on is not in the instruction; a field passed by `ref` is not read as written; and the
+observability types are the defaults only. An act the rules report may be no site here.
+
+A tolerance on one is a decision like any other:
+
+```yaml
+  - key: ActsReturnWhatTheyChange
+    statement: "Every act returns what it changed"
+    tolerance: acts.unreturned-change max 0.1 Shop.
+```
 
 ## Format: `ddfacts 1`
 
