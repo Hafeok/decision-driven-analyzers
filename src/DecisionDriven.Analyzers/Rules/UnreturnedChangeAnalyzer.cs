@@ -63,22 +63,29 @@ public sealed class UnreturnedChangeAnalyzer : DiagnosticAnalyzer
 
         ActBodies bodies = ActBodies.Collect(context, type, settings);
 
-        context.RegisterSymbolEndAction(end =>
-        {
-            foreach (ISymbol member in type.GetMembers())
-            {
-                end.CancellationToken.ThrowIfCancellationRequested();
+        context.RegisterSymbolEndAction(end => Examine(type, acts, bodies, end.CancellationToken).Report(end, Descriptors.UnreturnedChange));
+    }
 
-                if (member is IMethodSymbol method && acts.IsAct(method) && !Markers.Has(method, Markers.DesignDecision))
-                {
-                    Report(end, type, method, bodies);
-                }
+    /// <summary>What the rule makes of a type's acts (<c>MeasuredRules.RulesReportTheActFacts</c>).</summary>
+    internal static ActCount Examine(INamedTypeSymbol type, ActNamespaces acts, ActBodies bodies, System.Threading.CancellationToken cancellation)
+    {
+        ActCount count = new ActCount();
+
+        foreach (ISymbol member in type.GetMembers())
+        {
+            cancellation.ThrowIfCancellationRequested();
+
+            if (member is IMethodSymbol method && acts.IsAct(method) && !Markers.Has(method, Markers.DesignDecision))
+            {
+                Report(count, type, method, bodies);
             }
-        });
+        }
+
+        return count;
     }
 
     private static void Report(
-        SymbolAnalysisContext context,
+        ActCount context,
         INamedTypeSymbol type,
         IMethodSymbol method,
         ActBodies bodies)
@@ -90,6 +97,8 @@ public sealed class UnreturnedChangeAnalyzer : DiagnosticAnalyzer
         bool tryPattern = method.ReturnType.SpecialType == SpecialType.System_Boolean
             && method.Parameters.All(parameter => parameter.RefKind != RefKind.Ref);
 
+        bool byReference = false;
+
         foreach (IParameterSymbol parameter in method.Parameters)
         {
             if (tryPattern)
@@ -100,16 +109,23 @@ public sealed class UnreturnedChangeAnalyzer : DiagnosticAnalyzer
             if (parameter.RefKind is RefKind.Out or RefKind.Ref && parameter.Locations.Length > 0)
             {
                 string kind = parameter.RefKind == RefKind.Out ? "out" : "ref";
+                byReference = true;
 
-                context.ReportDiagnostic(Diagnostic.Create(
-                    Descriptors.UnreturnedChange,
+                context.Add(
+                    method,
                     parameter.Locations[0],
                     $"{where} hands a change back through its {kind} parameter '{parameter.Name}'",
-                    ReturnIt));
+                    ReturnIt);
             }
         }
 
         ActBodies.Summary summary = bodies.Summarise(method);
+
+        // The question is asked of an act that changes something or hands a change back by reference.
+        if (byReference || ActCount.Writes(summary))
+        {
+            context.Opportunities++;
+        }
 
         foreach (IParameterSymbol parameter in method.Parameters)
         {
@@ -120,20 +136,20 @@ public sealed class UnreturnedChangeAnalyzer : DiagnosticAnalyzer
                 continue;
             }
 
-            context.ReportDiagnostic(Diagnostic.Create(
-                Descriptors.UnreturnedChange,
+            context.Add(
+                method,
                 written.Location,
                 $"{where} {written.Verb} through its parameter '{parameter.Name}'{written.Helper}",
-                "return the changed value in the result the act returns, and leave the argument as it was given"));
+                "return the changed value in the result the act returns, and leave the argument as it was given");
         }
 
         if (summary.Own is { } own && ActResults.Nothing(method) is { } returned && !IsDispose(method, type))
         {
-            context.ReportDiagnostic(Diagnostic.Create(
-                Descriptors.UnreturnedChange,
+            context.Add(
+                method,
                 own.Location,
                 $"{where} {own.Verb} on its own instance{own.Helper} and returns {returned}",
-                ReturnIt));
+                ReturnIt);
         }
     }
 

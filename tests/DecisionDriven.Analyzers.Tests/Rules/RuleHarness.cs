@@ -64,7 +64,8 @@ internal static class RuleHarness
         bool compositionRoot = false,
         string? contractTypeAssemblies = null,
         IEnumerable<Referenced>? references = null,
-        Dictionary<string, string>? editorConfig = null)
+        Dictionary<string, string>? editorConfig = null,
+        bool actFacts = false)
     {
         List<MetadataReference> metadata = new List<MetadataReference>(PlatformReferences());
 
@@ -113,10 +114,9 @@ internal static class RuleHarness
                 ImmutableArray<AdditionalText>.Empty,
                 new GlobalOptionsProvider(options)));
 
-        ImmutableArray<Diagnostic> diagnostics = withAnalyzers
-            .GetAnalyzerDiagnosticsAsync(CancellationToken.None)
-            .GetAwaiter()
-            .GetResult();
+        ImmutableArray<Diagnostic> diagnostics = WithoutActFacts(
+            withAnalyzers.GetAnalyzerDiagnosticsAsync(CancellationToken.None).GetAwaiter().GetResult(),
+            actFacts);
 
         // A test that silently compiled broken source would pass for the wrong reason.
         ImmutableArray<Diagnostic> compileErrors = compilation.GetDiagnostics()
@@ -151,7 +151,8 @@ internal static class RuleHarness
         Compilation compilation,
         Dictionary<string, string>? analyzerConfig = null,
         bool allowCompileErrors = false,
-        Dictionary<string, Dictionary<string, string>>? fileOptions = null)
+        Dictionary<string, Dictionary<string, string>>? fileOptions = null,
+        bool actFacts = false)
     {
         CompilationWithAnalyzers withAnalyzers = compilation.WithAnalyzers(
             ImmutableArray.Create(analyzer),
@@ -172,11 +173,20 @@ internal static class RuleHarness
                 + string.Join(Environment.NewLine, compileErrors.Select(d => d.ToString())));
         }
 
-        return withAnalyzers
-            .GetAnalyzerDiagnosticsAsync(CancellationToken.None)
-            .GetAwaiter()
-            .GetResult();
+        return WithoutActFacts(
+            withAnalyzers.GetAnalyzerDiagnosticsAsync(CancellationToken.None).GetAwaiter().GetResult(),
+            actFacts);
     }
+
+    /// <summary>
+    /// Leaves out DD0032, the count an act rule says once per assembly, unless the test is about it.
+    /// </summary>
+    /// <remarks>
+    /// <c>MeasuredRules.RulesReportTheActFacts</c>. Every act rule says it in every compilation that
+    /// declares acts, so a test of what a rule finds would otherwise assert on it each time.
+    /// </remarks>
+    private static ImmutableArray<Diagnostic> WithoutActFacts(ImmutableArray<Diagnostic> diagnostics, bool keep) =>
+        keep ? diagnostics : diagnostics.Where(diagnostic => diagnostic.Id != "DD0032").ToImmutableArray();
 
     /// <summary>
     /// Compiles a referenced project the way a build would, so its <c>[ArchLayer]</c> is in metadata.
@@ -311,6 +321,8 @@ internal static class RuleHarness
                 + string.Concat(AsTheBuildWritesThem(buildProperties).Select(static property =>
                     "build_property." + property.Key + " = " + property.Value + Environment.NewLine))));
 
+        // DD0032 is left out here as in Run: these tests are about what a rule finds.
+        test.DisabledDiagnostics.Add("DD0032");
         test.ExpectedDiagnostics.AddRange(expected);
 
         return test.RunAsync(TestContext.Current.CancellationToken);

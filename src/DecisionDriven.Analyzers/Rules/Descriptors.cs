@@ -299,6 +299,22 @@ internal static class Descriptors
             + "current facts the gate was not checked, and a build that passes would say it was.");
 
     /// <summary>
+    /// <c>MeasuredRules.RulesReportTheActFacts</c>: what an act rule counted in the assembly. It is
+    /// information, it asks nothing, and it is how the count reaches the compiler's error log.
+    /// </summary>
+    internal static readonly DiagnosticDescriptor ActFacts = new DiagnosticDescriptor(
+        id: DiagnosticIds.ActFacts,
+        title: "What an act rule counted in this assembly",
+        messageFormat: "'{0}': {1} counts {2} of {3} acts. This line is for the facts command, which reads it from the compiler's error log; there is nothing to decide here.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        description: "An act rule counts the acts it asked its question of and the ones it found, so that the "
+            + "measure a tolerance is set on is the rule's own reading.",
+        helpLinkUri: HelpLink + DiagnosticIds.ActFacts + ".md",
+        customTags: WellKnownDiagnosticTags.CompilationEnd);
+
+    /// <summary>
     /// <c>Acts.TransactionReachesOneStore</c>. Tier 2 (<c>RuleTiers.ThreeTiers</c>): a store is
     /// told apart by the type of what a call was made on, which two handles on one database defeat.
     /// </summary>
@@ -399,7 +415,8 @@ internal static class Descriptors
         TransactionReach,
         MeasuredSite,
         MeasureOutsideTolerance,
-        FactsMissing);
+        FactsMissing,
+        ActFacts);
 
     /// <summary>
     /// One descriptor, at the severity its tier declares.

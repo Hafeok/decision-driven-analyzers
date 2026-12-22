@@ -35,6 +35,13 @@ consumer that builds with warnings as errors, and are recorded as such.
   counts interfaces with one implementation or one caller (`MeasuredRules.SeamExcessIsMeasured`,
   `UncutInterfacesAreMeasured`;
   [#165](https://github.com/Hafeok/decision-driven-analyzers/issues/165)).
+- **DD0032, and one classification for act measures and act rules.** DD0024 to DD0027 now count
+  the acts they ask and the ones they find, DD0032 says the count once per measure and assembly
+  as information, the package turns on the compiler's error log, and
+  `decisiondriven-report facts --errorlog` writes those counts as `acts.unreturned-change`,
+  `acts.unstated-outcome`, `acts.write-spread` and `acts.mixed-concern` in place of its own
+  reading (`MeasuredRules.RulesReportTheActFacts`;
+  [#177](https://github.com/Hafeok/decision-driven-analyzers/issues/177)).
 - **Startup wiring is read, and the tolerance gap is split.** `acts.tolerance-gap` and
   `acts.unobserved` now count a retry or a record a host wires at startup: resilience handlers
   on HTTP clients, a database provider's retry, request logging and client instrumentation,

@@ -63,61 +63,73 @@ public sealed class WriteSpreadAnalyzer : DiagnosticAnalyzer
 
         ActBodies bodies = ActBodies.Collect(context, type, settings);
 
-        context.RegisterSymbolEndAction(end =>
+        context.RegisterSymbolEndAction(end => Examine(type, acts, bodies, end.CancellationToken).Report(end, Descriptors.WriteSpread));
+    }
+
+    /// <summary>What the rule makes of a type's acts (<c>MeasuredRules.RulesReportTheActFacts</c>).</summary>
+    internal static ActCount Examine(INamedTypeSymbol type, ActNamespaces acts, ActBodies bodies, System.Threading.CancellationToken cancellation)
+    {
+        ActCount count = new ActCount();
+        bool reported = false;
+
+        // Across the type's acts: each thing, with the first act that writes it.
+        List<(string Thing, string Act)> across = new List<(string, string)>();
+
+        foreach (ISymbol member in type.GetMembers())
         {
-            bool reported = false;
+            cancellation.ThrowIfCancellationRequested();
 
-            // Across the type's acts: each thing, with the first act that writes it.
-            List<(string Thing, string Act)> across = new List<(string, string)>();
-
-            foreach (ISymbol member in type.GetMembers())
+            if (member is not IMethodSymbol method || !acts.IsAct(method) || Markers.Has(method, Markers.DesignDecision))
             {
-                end.CancellationToken.ThrowIfCancellationRequested();
-
-                if (member is not IMethodSymbol method || !acts.IsAct(method) || Markers.Has(method, Markers.DesignDecision))
-                {
-                    continue;
-                }
-
-                List<string> things = Things(bodies.Summarise(method), out Location? second);
-
-                if (second is not null)
-                {
-                    reported = true;
-
-                    end.ReportDiagnostic(Diagnostic.Create(
-                        Descriptors.WriteSpread,
-                        second,
-                        $"'{type.ToDisplayString(Display.Format)}.{method.Name}' writes {Listed(things)}",
-                        "give each thing its own act, or write them inside one transaction on one store"));
-                }
-
-                foreach (string thing in things)
-                {
-                    if (thing != OneTransaction && !across.Exists(entry => entry.Thing == thing))
-                    {
-                        across.Add((thing, method.Name));
-                    }
-                }
+                continue;
             }
 
-            // One fault is said once: a type with an act already reported is not reported again.
-            if (!reported && across.Count > 1 && type.Locations.Length > 0)
+            ActBodies.Summary summary = bodies.Summarise(method);
+            List<string> things = Things(summary, out Location? second);
+
+            if (ActCount.Writes(summary))
             {
-                List<string> named = new List<string>();
-
-                foreach ((string thing, string act) in across)
-                {
-                    named.Add($"{thing} in '{act}'");
-                }
-
-                end.ReportDiagnostic(Diagnostic.Create(
-                    Descriptors.WriteSpread,
-                    type.Locations[0],
-                    $"'{type.ToDisplayString(Display.Format)}' has acts that write {Listed(named)}",
-                    "give each thing its own type, so that one type changes for one thing"));
+                count.Opportunities++;
             }
-        });
+
+            if (second is not null)
+            {
+                reported = true;
+
+                count.Add(
+                    method,
+                    second,
+                    $"'{type.ToDisplayString(Display.Format)}.{method.Name}' writes {Listed(things)}",
+                    "give each thing its own act, or write them inside one transaction on one store");
+            }
+
+            foreach (string thing in things)
+            {
+                if (thing != OneTransaction && !across.Exists(entry => entry.Thing == thing))
+                {
+                    across.Add((thing, method.Name));
+                }
+            }
+        }
+
+        // One fault is said once: a type with an act already reported is not reported again.
+        if (!reported && across.Count > 1 && type.Locations.Length > 0)
+        {
+            List<string> named = new List<string>();
+
+            foreach ((string thing, string act) in across)
+            {
+                named.Add($"{thing} in '{act}'");
+            }
+
+            count.Add(
+                type,
+                type.Locations[0],
+                $"'{type.ToDisplayString(Display.Format)}' has acts that write {Listed(named)}",
+                "give each thing its own type, so that one type changes for one thing");
+        }
+
+        return count;
     }
 
     /// <summary>

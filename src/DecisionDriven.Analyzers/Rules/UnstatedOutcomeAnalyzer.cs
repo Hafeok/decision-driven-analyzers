@@ -22,7 +22,7 @@ namespace DecisionDriven.Analyzers.Rules;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class UnstatedOutcomeAnalyzer : DiagnosticAnalyzer
 {
-    private const string ArgumentException = "System.ArgumentException";
+    internal const string ArgumentException = "System.ArgumentException";
 
     /// <summary>
     /// Exceptions that are not an outcome of the act.
@@ -84,29 +84,67 @@ public sealed class UnstatedOutcomeAnalyzer : DiagnosticAnalyzer
 
         ActBodies bodies = ActBodies.Collect(context, type, settings);
 
-        context.RegisterSymbolEndAction(end =>
+        context.RegisterSymbolEndAction(end => Examine(type, acts, results, bodies, argumentException, end.CancellationToken).Report(end, Descriptors.UnstatedOutcome));
+    }
+
+    /// <summary>What the rule makes of a type's acts (<c>MeasuredRules.RulesReportTheActFacts</c>).</summary>
+    internal static ActCount Examine(
+        INamedTypeSymbol type,
+        ActNamespaces acts,
+        ActResults results,
+        ActBodies bodies,
+        INamedTypeSymbol? argumentException,
+        System.Threading.CancellationToken cancellation)
+    {
+        ActCount count = new ActCount();
+
+        foreach (ISymbol member in type.GetMembers())
         {
-            foreach (ISymbol member in type.GetMembers())
+            cancellation.ThrowIfCancellationRequested();
+
+            if (member is not IMethodSymbol method
+                || !acts.IsAct(method)
+                || Markers.Has(method, Markers.DesignDecision)
+                || method.Locations.Length == 0)
             {
-                end.CancellationToken.ThrowIfCancellationRequested();
-
-                if (member is IMethodSymbol method
-                    && acts.IsAct(method)
-                    && !Markers.Has(method, Markers.DesignDecision)
-                    && method.Locations.Length > 0
-                    && !results.States(method.ReturnType)
-                    && Reason(method, bodies.Summarise(method), argumentException) is { } reason)
-                {
-                    string returned = ActResults.Nothing(method) ?? $"'{method.ReturnType.ToDisplayString(Display.Format)}'";
-
-                    end.ReportDiagnostic(Diagnostic.Create(
-                        Descriptors.UnstatedOutcome,
-                        method.Locations[0],
-                        $"'{type.ToDisplayString(Display.Format)}.{method.Name}' {reason} and returns {returned}, which does not say how the act ended",
-                        $"return {results.Describe()}, saying whether it succeeded, was refused or failed"));
-                }
+                continue;
             }
-        });
+
+            ActBodies.Summary summary = bodies.Summarise(method);
+
+            // The question is asked of an act that changes something or ends by throwing.
+            if (ActCount.Writes(summary) || Throws(summary, argumentException))
+            {
+                count.Opportunities++;
+            }
+
+            if (!results.States(method.ReturnType) && Reason(method, summary, argumentException) is { } reason)
+            {
+                string returned = ActResults.Nothing(method) ?? $"'{method.ReturnType.ToDisplayString(Display.Format)}'";
+
+                count.Add(
+                    method,
+                    method.Locations[0],
+                    $"'{type.ToDisplayString(Display.Format)}.{method.Name}' {reason} and returns {returned}, which does not say how the act ended",
+                    $"return {results.Describe()}, saying whether it succeeded, was refused or failed");
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>True when the act ends by throwing something that is an outcome.</summary>
+    private static bool Throws(ActBodies.Summary summary, INamedTypeSymbol? argumentException)
+    {
+        foreach (ActBodies.Thrown thrown in summary.Throws)
+        {
+            if (thrown.Exception is { } exception && IsOutcome(exception, argumentException))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Why <paramref name="method"/> owes an outcome, or null when it does not.</summary>

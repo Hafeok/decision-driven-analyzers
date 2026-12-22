@@ -89,13 +89,21 @@ echo "   sha512 ${want:0:16}... matches"
 # holds. Run from source: this step is about the analyzers in the package reading a facts file,
 # and the packaged tool is installed and run by the report step of the job.
 echo "== 3. facts from the conforming build"
+# The package's targets turn the compiler's error log on (MeasuredRules.RulesReportTheActFacts),
+# and the facts command is given the logs the conforming build wrote.
+for project in "${projects[@]}"; do
+  if [ ! -s "$samples/$project/obj/Release/net10.0/$project.sarif" ]; then
+    echo "::error::$project wrote no error log: the package's targets did not set ErrorLog."
+    exit 1
+  fi
+done
 facts="$logs/samples.ddfacts"
 fact_args=()
 for project in "${projects[@]}"; do
   fact_args+=(--assembly "$samples/$project/bin/Release/net10.0/$project.dll")
 done
 if ! dotnet run --project "$root/src/DecisionDriven.Report" --configuration Release -- \
-    facts "${fact_args[@]}" --repo "$root" --out "$facts" > "$logs/facts.log" 2>&1; then
+    facts "${fact_args[@]}" --errorlog "$samples" --repo "$root" --out "$facts" > "$logs/facts.log" 2>&1; then
   cat "$logs/facts.log"
   echo "::error::The facts command could not write $facts."
   exit 1
