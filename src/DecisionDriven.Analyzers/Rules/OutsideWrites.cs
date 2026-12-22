@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 
-namespace DecisionDriven.Report.Acts;
+namespace DecisionDriven.Analyzers.Rules;
 
 /// <summary>
 /// The calls that change something outside the process: a file, another machine, the response
@@ -9,7 +9,9 @@ namespace DecisionDriven.Report.Acts;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <c>Acts.ActsAreProposedFromWhatWasBuilt</c>. An act is where something that outlives the call is
+/// <c>Acts.ActsAreProposedFromWhatWasBuilt</c>, <c>Acts.OutsideWritesAreWrites</c>. One list for
+/// both readers: the proposal of acts reads it from built assemblies and the act rules from
+/// source, so it is compiled into both. An act is where something that outlives the call is
 /// changed, and the changes that outlive a call are the ones that leave the process. Memory the
 /// process holds - a buffer, a cursor, a cache - is how an act is written.
 /// </para>
@@ -35,25 +37,6 @@ internal static class OutsideWrites
         "Write", "Delete", "Move", "Create", "Send", "Post", "Put", "Upload", "Copy", "Append", "Replace",
         "Flush", "Set", "Start", "Patch", "Kill", "Publish", "Commit", "Complete", "Remove", "Save", "Insert", "Update",
     };
-
-    /// <summary>
-    /// What a call changes outside the process, or null: a declared store or integration by its
-    /// name where the type is under its prefix, and the catalogue's kind otherwise.
-    /// </summary>
-    /// <remarks>
-    /// A declared prefix opens the catalogue: a member of a type under it whose name starts with a
-    /// writing verb is a write, which is how a data library this does not know is named
-    /// (<c>MeasuredRules.MeasureInputsAreDeclared</c>).
-    /// </remarks>
-    internal static string? Kind(string type, string member, Facts.Declarations declared)
-    {
-        if (declared.For(type) is { } dependency)
-        {
-            return Kind(type, member) is not null || IsVerb(member) ? dependency.Name : null;
-        }
-
-        return Kind(type, member);
-    }
 
     /// <summary>What a call to <paramref name="member"/> of <paramref name="type"/> changes outside the process, or null.</summary>
     internal static string? Kind(string type, string member)
@@ -126,7 +109,7 @@ internal static class OutsideWrites
         return null;
     }
 
-    private static bool IsVerb(string member) => Verbs.Any(verb => member.StartsWith(verb, StringComparison.Ordinal));
+    internal static bool IsVerb(string member) => Verbs.Any(verb => member.StartsWith(verb, StringComparison.Ordinal));
 
     private static bool StartsWithAny(string member, params string[] prefixes) =>
         prefixes.Any(prefix => member.StartsWith(prefix, StringComparison.Ordinal));

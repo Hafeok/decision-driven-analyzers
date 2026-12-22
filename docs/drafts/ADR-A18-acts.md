@@ -79,6 +79,14 @@ sent afterwards, and a compensating act, which is a new act with its own result 
 **Validation and authorisation are the act's own refusal.** They read and decide whether the act
 proceeds. They are not a concern around the act, and DD0027 does not report them.
 
+**A write outside the process is a write** (`OutsideWritesAreWrites`). [PROPOSED] The rules read
+changes to state in the process, so an act that only writes a file or sends a request was asked
+nothing, and once the rules' own count became the measure it was not counted either: on a real
+solution the rules saw 47 writing acts where the reading of the built assemblies saw 209. The
+rules now read the same closed list of calls the proposal of acts reads. Such a call makes the
+act one that writes; it is not a thing, since what it changed has no type here. What it does not
+reach is a write behind a contract whose implementation is in another compilation.
+
 **Acts are also listed one method at a time, and the list can be proposed.** A namespace holds
 acts and the mechanism they are written with side by side: the buffer, the cursor, the builder.
 Declaring a namespace asks all of them to return what they changed, and across a real solution

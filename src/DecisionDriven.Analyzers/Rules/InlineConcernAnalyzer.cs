@@ -98,13 +98,19 @@ public sealed class InlineConcernAnalyzer : DiagnosticAnalyzer
     /// <summary>An act that writes a thing, and carries a concern beside the write.</summary>
     private static void ReportActThatCarries(ActCount context, IMethodSymbol method, ActBodies.Summary summary, string where)
     {
-        if (First(summary.Things, own: true) is not { } written)
+        ActBodies.Thing? written = First(summary.Things, own: true);
+
+        if (written is null && summary.Outside is null)
         {
             // A read that logs is not a domain act carrying a concern; there is no write to protect.
             return;
         }
 
-        string thing = written.Type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+        // Acts.OutsideWritesAreWrites: with no thing written, what the act does is its write
+        // outside the process, and the finding says that in place of a type.
+        string does = written is { } changed
+            ? $"writes '{changed.Type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}'"
+            : summary.Outside!.Value.Verb;
 
         // The question is asked of an act that writes.
         context.Opportunities++;
@@ -129,7 +135,7 @@ public sealed class InlineConcernAnalyzer : DiagnosticAnalyzer
                 context.Add(
                     method,
                     site.Location,
-                    $"{where} writes '{thing}' and carries {category} inline: it {site.Verb}{site.Helper}",
+                    $"{where} {does} and carries {category} inline: it {site.Verb}{site.Helper}",
                     "move it to a type that wraps this act and takes the act's own interface, so the act does one thing");
             }
         }

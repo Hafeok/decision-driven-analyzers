@@ -601,7 +601,7 @@ internal static class ActMeasures
                     body.Calls.Add(new ActProposal.Key(calledType, calledName));
                 }
 
-                if (OutsideWrites.Kind(calledType.FullName, calledName, options.Declared) is { } kind)
+                if (DeclaredWrites.Kind(calledType.FullName, calledName, options.Declared) is { } kind)
                 {
                     body.Outside.Add(kind);
                 }

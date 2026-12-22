@@ -46,10 +46,11 @@ internal sealed class ActCount
 
     /// <summary>
     /// True when the act changes something: its own instance, what a parameter holds, a thing it
-    /// holds, or through a member named as writing.
+    /// holds, through a member named as writing, or outside the process.
     /// </summary>
     internal static bool Writes(ActBodies.Summary summary) =>
-        summary.Own is not null || summary.Parameters.Count > 0 || summary.Things.Count > 0 || summary.Named is not null;
+        summary.Own is not null || summary.Parameters.Count > 0 || summary.Things.Count > 0 || summary.Named is not null
+        || summary.Outside is not null;
 
     internal void Add(ISymbol symbol, Location location, string text, string decide) =>
         Findings.Add(new Finding(symbol, location, text, decide));
