@@ -143,6 +143,16 @@ internal sealed class ActBodies
 
         foreach (ActWrites.Write write in found.Writes)
         {
+            if (write.Root == ActWrites.Root.Outside)
+            {
+                // The member is the kind and the call, as ActWrites wrote them.
+                string[] parts = write.Member.Split('|');
+                summary.Outside = Earlier(
+                    summary.Outside,
+                    new Found(write.Operation.Syntax.GetLocation(), $"writes {parts[0]}, calling '{parts[1]}'", string.Empty));
+                continue;
+            }
+
             Found described = new Found(
                 write.Operation.Syntax.GetLocation(),
                 write.IsCall ? $"calls '{write.Member}'" : $"writes '{write.Member}'",
@@ -228,6 +238,11 @@ internal sealed class ActBodies
                 {
                     summary.Concerns.Add(new Concern(concern.IsTolerance, new Found(call.Location, concern.Site.Verb, helper)));
                 }
+            }
+
+            if (callee.Outside is { } outside)
+            {
+                summary.Outside = Earlier(summary.Outside, new Found(call.Location, outside.Verb, helper));
             }
 
             if (callee.Named is { } named)
@@ -542,6 +557,9 @@ internal sealed class ActBodies
 
         /// <summary>The first call to a member the consumer named as writing, or null.</summary>
         internal Found? Named { get; set; }
+
+        /// <summary>The first call that changes something outside the process (<c>Acts.OutsideWritesAreWrites</c>).</summary>
+        internal Found? Outside { get; set; }
 
         /// <summary>Every write, as the thing it writes.</summary>
         internal List<Thing> Things { get; } = new List<Thing>();

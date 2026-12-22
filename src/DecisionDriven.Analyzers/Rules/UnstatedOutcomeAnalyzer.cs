@@ -161,7 +161,11 @@ public sealed class UnstatedOutcomeAnalyzer : DiagnosticAnalyzer
         // Acts.ActReturnsWhatItChanged: a write that nothing returns is DD0024's finding.
         if (ActResults.Nothing(method) is not null)
         {
-            return null;
+            // Acts.OutsideWritesAreWrites: DD0024 asks nothing of a write outside the process, so an
+            // act whose only write it is and that returns nothing is this rule's to report.
+            return summary.Outside is { } only && summary.Own is null && summary.Parameters.Count == 0
+                ? $"{only.Verb}{only.Helper}"
+                : null;
         }
 
         if (summary.Own is { } own)
@@ -181,6 +185,12 @@ public sealed class UnstatedOutcomeAnalyzer : DiagnosticAnalyzer
         if (summary.Named is { } named)
         {
             return $"{named.Verb}{named.Helper}";
+        }
+
+        // Acts.OutsideWritesAreWrites: a file written or a request sent can fail like any write.
+        if (summary.Outside is { } outside)
+        {
+            return $"{outside.Verb}{outside.Helper}";
         }
 
         return null;

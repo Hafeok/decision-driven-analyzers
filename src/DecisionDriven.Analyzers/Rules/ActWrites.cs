@@ -54,6 +54,9 @@ internal static class ActWrites
         /// wherever the method got hold of it.
         /// </summary>
         Named,
+
+        /// <summary>A call that changes something outside the process (<see cref="OutsideWrites"/>).</summary>
+        Outside,
     }
 
     /// <summary>One write.</summary>
@@ -122,6 +125,14 @@ internal static class ActWrites
         if (operation is IInvocationOperation { TargetMethod: { } named } call && writing.Names(named))
         {
             return NamedWrite(call, named);
+        }
+
+        // File.Delete(name): a call that changes something outside the process. It is a write and
+        // not a thing: what it changed has no type here (Acts.OutsideWritesAreWrites).
+        if (operation is IInvocationOperation { TargetMethod: { ContainingType: { } outsideType } outside } outsideCall
+            && OutsideWrites.Kind(MetadataName(outsideType), outside.Name) is { } kind)
+        {
+            return new Write(Root.Outside, null, $"{kind}|{outsideType.Name}.{outside.Name}", isCall: true, outsideCall, thing: null);
         }
 
         // items.Add(x): a call that changes a collection, on state the method did not create.
@@ -344,5 +355,19 @@ internal static class ActWrites
             && (ns.Equals("System.Collections", StringComparison.Ordinal) || ns.StartsWith("System.Collections.", StringComparison.Ordinal))
             && !ns.Equals("System.Collections.Immutable", StringComparison.Ordinal)
             && !ns.Equals("System.Collections.Frozen", StringComparison.Ordinal);
+    }
+
+    /// <summary>A type's name as metadata has it: namespace, dots, and nesting, with no arguments.</summary>
+    private static string MetadataName(INamedTypeSymbol type)
+    {
+        string name = type.OriginalDefinition.Name;
+
+        for (INamedTypeSymbol? outer = type.ContainingType; outer is not null; outer = outer.ContainingType)
+        {
+            name = outer.Name + "." + name;
+        }
+
+        string space = type.ContainingNamespace is { IsGlobalNamespace: false } ns ? ns.ToDisplayString() + "." : string.Empty;
+        return space + name;
     }
 }

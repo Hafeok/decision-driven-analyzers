@@ -35,6 +35,12 @@ consumer that builds with warnings as errors, and are recorded as such.
   counts interfaces with one implementation or one caller (`MeasuredRules.SeamExcessIsMeasured`,
   `UncutInterfacesAreMeasured`;
   [#165](https://github.com/Hafeok/decision-driven-analyzers/issues/165)).
+- **DD0025, DD0027, DD0032: a write outside the process is a write.** The act rules read a call
+  that changes a file, the network, the response, another process, a database or a cloud service
+  as a write, from the list the proposal of acts reads. An act whose only write it is is asked
+  how it ended (DD0025) and about concerns carried inline (DD0027), and is counted by DD0032
+  (`Acts.OutsideWritesAreWrites`;
+  [#179](https://github.com/Hafeok/decision-driven-analyzers/issues/179)).
 - **DD0032, and one classification for act measures and act rules.** DD0024 to DD0027 now count
   the acts they ask and the ones they find, DD0032 says the count once per measure and assembly
   as information, the package turns on the compiler's error log, and

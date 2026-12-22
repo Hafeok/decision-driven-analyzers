@@ -64,6 +64,7 @@
   <ItemGroup>
     <Compile Include="../DecisionDriven.Analyzers/Facts/FactsFile.cs" Link="Facts/FactsFile.cs" />
     <Compile Include="../DecisionDriven.Analyzers/Rules/ActList.cs" Link="Acts/ActList.cs" />
+    <Compile Include="../DecisionDriven.Analyzers/Rules/OutsideWrites.cs" Link="Acts/OutsideWrites.cs" />
   </ItemGroup>
 
   <!--

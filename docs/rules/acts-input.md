@@ -78,6 +78,9 @@ A write outside the process is a closed list of framework calls, and whatever a
 | A database | `ExecuteNonQuery*` on an ADO.NET command, `Commit*` on its transaction, `SaveChanges*` and `ExecuteSql*` in Entity Framework Core. |
 | A cloud service | A writing member of a type under `Azure.`, `Amazon.` or `Google.Cloud.`. |
 
+The act rules read the same list from source (`Acts.OutsideWritesAreWrites`), so a call on it
+makes a declared act one that writes.
+
 Each line of a proposed list carries its reason as the note: the boundary, what it reaches, and
 how many contracts stand between the method and the nearest write. `through 1 contract` is a
 method that hands something to a store.

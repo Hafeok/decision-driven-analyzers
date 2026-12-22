@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Metadata;
+using DecisionDriven.Analyzers.Rules;
 using DecisionDriven.Report.Metadata;
 
 namespace DecisionDriven.Report.Acts;
@@ -210,7 +211,7 @@ internal static class ActProposal
 
                     if (!defined.Contains(target))
                     {
-                        if (OutsideWrites.Kind(type.FullName, name, declared) is { } kind)
+                        if (DeclaredWrites.Kind(type.FullName, name, declared) is { } kind)
                         {
                             if (!reach.TryGetValue(owner, out SortedSet<string>? kinds))
                             {
