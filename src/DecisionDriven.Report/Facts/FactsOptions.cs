@@ -11,7 +11,7 @@ internal sealed class FactsOptions
         "usage: decisiondriven-report facts --assembly <file-or-directory> [--assembly ...] [--repo <dir>]\n"
         + "                                   [--out <file>] [--baseline <facts-file>] [--watch]\n"
         + "                                   [--acts <file-or-directory>] [--within <contracts>]\n"
-        + "                                   [--declarations <file>]\n"
+        + "                                   [--declarations <file>] [--errorlog <file-or-directory>]\n"
         + "\n"
         + "  --assembly  a built assembly, or a directory whose *.dll are read; repeat for more\n"
         + "  --repo      the repository root, for source paths a deterministic build mapped (default: the current directory)\n"
@@ -21,6 +21,8 @@ internal sealed class FactsOptions
         + "  --acts      a list of acts, or a directory of them; without it the acts measured are the proposed ones\n"
         + "  --within    with no --acts: how many contracts may stand between a proposed act and its write (default: 1)\n"
         + "  --declarations     a declarations file: stores, integrations, slices, concerns and numbers (docs/rules/declarations-input.md)\n"
+        + "  --errorlog         a compiler error log (SARIF), or a directory searched for *.sarif; the act rules' own counts\n"
+        + "                     in it replace what is read from the assembly for the same measure; repeat for more\n"
         + "  --slice-depth      how many namespace levels under an assembly's root namespace make a slice (default: 1)\n"
         + "  --observability    a type or namespace prefix that is observability, beside the defaults; repeat for more\n"
         + "  --uptime           expected uptime of every store and integration (default: 0.9995)\n"
@@ -41,6 +43,9 @@ internal sealed class FactsOptions
     internal List<string> Acts { get; } = new List<string>();
 
     internal int Within { get; private set; } = DecisionDriven.Report.Acts.ActsCommand.DefaultWithin;
+
+    /// <summary>Compiler error logs whose DD0032 counts replace the command's own reading.</summary>
+    internal List<string> ErrorLogs { get; } = new List<string>();
 
     /// <summary>What the solution declares, or nothing.</summary>
     internal Declarations Declared { get; private set; } = Declarations.None;
@@ -141,6 +146,9 @@ internal sealed class FactsOptions
                     }
 
                     options.Declared = declared;
+                    break;
+                case "--errorlog":
+                    options.ErrorLogs.Add(value);
                     break;
                 case "--observability":
                     options.Observability.Add(value);

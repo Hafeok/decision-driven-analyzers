@@ -42,3 +42,4 @@ DD0028 | DecisionDriven | Warning | Write inside a transaction that cannot rever
 DD0029 | DecisionDriven | Warning | Site counted by a measure under a tolerance, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0029.md)
 DD0030 | DecisionDriven | Error | Measure outside the tolerance a decision set, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0030.md)
 DD0031 | DecisionDriven | Error | No current facts for a measure under an accepted tolerance, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0031.md)
+DD0032 | DecisionDriven | Info | What an act rule counted in this assembly, [documentation](https://github.com/Hafeok/decision-driven-analyzers/blob/main/docs/rules/DD0032.md)

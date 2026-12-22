@@ -64,6 +64,25 @@
   </ItemGroup>
 
   <!--
+    The compiler's error log, which is how the act rules' own counts leave a build
+    (MeasuredRules.RulesReportTheActFacts): DD0032 says them, the compiler writes them here, and
+    the facts command of decisiondriven-report reads them (its errorlog option). Set in a target and not as a property so
+    that the intermediate directory is the one the build settled on. A project that already sets
+    ErrorLog keeps its own, a design-time build writes none, and DdWriteErrorLog=false turns
+    this off.
+  -->
+  <Target Name="_DecisionDrivenErrorLog"
+          BeforeTargets="CoreCompile"
+          Condition="'$(ErrorLog)' == '' and '$(DdWriteErrorLog)' != 'false' and '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_DecisionDrivenErrorLogFile>$(IntermediateOutputPath)$(MSBuildProjectName).sarif</_DecisionDrivenErrorLogFile>
+      <ErrorLog>$(_DecisionDrivenErrorLogFile),version=2.1</ErrorLog>
+    </PropertyGroup>
+    <ItemGroup>
+      <FileWrites Include="$(_DecisionDrivenErrorLogFile)" />
+    </ItemGroup>
+  </Target>
+  <!--
     A ledger that is not one flat directory needs no support from here: a consumer adds
     AdditionalFiles itself and puts the DdLedger metadata on them, which the props file
     has already made visible to the analyzers.

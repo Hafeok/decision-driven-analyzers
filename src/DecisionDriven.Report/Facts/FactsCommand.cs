@@ -172,6 +172,11 @@ internal static class FactsCommand
 
             ActMeasures.Compute(assemblies, facts, baseline, acts, handsOver, reading, Wiring.Read(assemblies), options);
 
+            if (!ErrorLog.Apply(options.ErrorLogs, facts, baseline, errors))
+            {
+                return 1;
+            }
+
             string text = facts.Write();
             string target = Path.GetFullPath(options.Out);
 

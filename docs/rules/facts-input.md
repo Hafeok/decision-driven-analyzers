@@ -30,7 +30,7 @@ their portable PDBs. It builds nothing, restores nothing and runs nothing.
 decisiondriven-report facts --assembly <file-or-directory>... [--repo <dir>] [--out <file>]
                             [--baseline <facts-file>] [--watch]
                             [--acts <file-or-directory>] [--within <contracts>]
-                            [--declarations <file>]
+                            [--declarations <file>] [--errorlog <file-or-directory>]
 ```
 
 | Option | Default | Effect |
@@ -42,6 +42,7 @@ decisiondriven-report facts --assembly <file-or-directory>... [--repo <dir>] [--
 | `--watch` | off | Keep running, and write the facts again whenever an assembly changes. |
 | `--acts` | none | A list of acts, or a directory of `*.ddacts`; repeat for more. The `acts.*` measures are over these. A list is measured whether or not it cites a decision. With none, they are over the proposed acts (see [acts input](acts-input.md)). |
 | `--declarations` | none | What the solution declares for the `acts.*` measures: stores and integrations with their uptime, slices, types that observe or retry, and the three numbers (see [declarations input](declarations-input.md)). An option below replaces what the file says. |
+| `--errorlog` | none | A compiler error log (SARIF), or a directory searched for `*.sarif`; repeat for more. Where a log holds DD0032's count for a measure and an assembly, that count and its sites are written in place of what was read from the assembly. |
 | `--slice-depth` | 1 | How many namespace levels under an assembly's root namespace make a slice. 0 makes the assembly one slice. |
 | `--observability` | none | A type or namespace prefix that is observability, beside the defaults; repeat for more. |
 | `--uptime` | 0.9995 | The expected uptime of every store and integration. |
@@ -134,6 +135,13 @@ to DD0027 report at an act, and these count how many of an assembly's acts they 
 | It throws | A `throw` of anything but an argument exception, `UnreachableException`, `NotImplementedException` or `NotSupportedException`. A rethrow is not one. |
 
 Sites are at the act's method, and for slice scatter at the thing's type.
+
+**Where acts are declared, the rules' own count is the measure.** `MeasuredRules.RulesReportTheActFacts`.
+DD0032 says what DD0024 to DD0027 counted, the compiler writes it to the error log the package
+turns on, and `--errorlog` puts it in the facts for `acts.unreturned-change`,
+`acts.unstated-outcome`, `acts.write-spread` and `acts.mixed-concern`. The order is build, then
+`facts --errorlog <dir>`, then the build whose diagnostics are read. What follows is the command's
+own reading, which stands for proposed acts and wherever no log has a count.
 
 These read less than the rules do. A call on a collection is not read, because what it was called
 on is not in the instruction, and a field passed by `ref` is not read as written. An act the

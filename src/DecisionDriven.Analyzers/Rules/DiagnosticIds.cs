@@ -102,6 +102,9 @@ internal static class DiagnosticIds
     /// <summary>An accepted tolerance on a measure the build has no current facts for.</summary>
     internal const string FactsMissing = "DD0031";
 
+    /// <summary>What an act rule counted in an assembly, for the facts command to read.</summary>
+    internal const string ActFacts = "DD0032";
+
     /// <summary>
     /// Every id family this package ships, longest first.
     /// </summary>

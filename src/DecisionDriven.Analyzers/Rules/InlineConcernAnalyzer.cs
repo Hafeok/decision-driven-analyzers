@@ -59,37 +59,44 @@ public sealed class InlineConcernAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        INamedTypeSymbol? wrapped = Wrapped(type);
         ActBodies bodies = ActBodies.Collect(context, type, settings);
 
-        context.RegisterSymbolEndAction(end =>
+        context.RegisterSymbolEndAction(end => Examine(type, acts, bodies, end.CancellationToken).Report(end, Descriptors.InlineConcern));
+    }
+
+    /// <summary>What the rule makes of a type's acts (<c>MeasuredRules.RulesReportTheActFacts</c>).</summary>
+    internal static ActCount Examine(INamedTypeSymbol type, ActNamespaces acts, ActBodies bodies, System.Threading.CancellationToken cancellation)
+    {
+        ActCount count = new ActCount();
+        INamedTypeSymbol? wrapped = Wrapped(type);
+
+        foreach (ISymbol member in type.GetMembers())
         {
-            foreach (ISymbol member in type.GetMembers())
+            cancellation.ThrowIfCancellationRequested();
+
+            if (member is not IMethodSymbol method || !acts.IsAct(method) || Markers.Has(method, Markers.DesignDecision))
             {
-                end.CancellationToken.ThrowIfCancellationRequested();
-
-                if (member is not IMethodSymbol method || !acts.IsAct(method) || Markers.Has(method, Markers.DesignDecision))
-                {
-                    continue;
-                }
-
-                ActBodies.Summary summary = bodies.Summarise(method);
-                string where = $"'{type.ToDisplayString(Display.Format)}.{method.Name}'";
-
-                if (wrapped is not null)
-                {
-                    ReportConcernThatWrites(end, summary, where, wrapped);
-                }
-                else
-                {
-                    ReportActThatCarries(end, summary, where);
-                }
+                continue;
             }
-        });
+
+            ActBodies.Summary summary = bodies.Summarise(method);
+            string where = $"'{type.ToDisplayString(Display.Format)}.{method.Name}'";
+
+            if (wrapped is not null)
+            {
+                ReportConcernThatWrites(count, method, summary, where, wrapped);
+            }
+            else
+            {
+                ReportActThatCarries(count, method, summary, where);
+            }
+        }
+
+        return count;
     }
 
     /// <summary>An act that writes a thing, and carries a concern beside the write.</summary>
-    private static void ReportActThatCarries(SymbolAnalysisContext context, ActBodies.Summary summary, string where)
+    private static void ReportActThatCarries(ActCount context, IMethodSymbol method, ActBodies.Summary summary, string where)
     {
         if (First(summary.Things, own: true) is not { } written)
         {
@@ -98,6 +105,9 @@ public sealed class InlineConcernAnalyzer : DiagnosticAnalyzer
         }
 
         string thing = written.Type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+
+        // The question is asked of an act that writes.
+        context.Opportunities++;
 
         foreach (bool tolerance in new[] { false, true })
         {
@@ -116,30 +126,34 @@ public sealed class InlineConcernAnalyzer : DiagnosticAnalyzer
             {
                 string category = tolerance ? "tolerance for success" : "observability";
 
-                context.ReportDiagnostic(Diagnostic.Create(
-                    Descriptors.InlineConcern,
+                context.Add(
+                    method,
                     site.Location,
                     $"{where} writes '{thing}' and carries {category} inline: it {site.Verb}{site.Helper}",
-                    "move it to a type that wraps this act and takes the act's own interface, so the act does one thing"));
+                    "move it to a type that wraps this act and takes the act's own interface, so the act does one thing");
             }
         }
     }
 
     /// <summary>A concern type whose act writes something that is not its own.</summary>
     private static void ReportConcernThatWrites(
-        SymbolAnalysisContext context,
+        ActCount context,
+        IMethodSymbol method,
         ActBodies.Summary summary,
         string where,
         INamedTypeSymbol wrapped)
     {
+        // A concern around an act is asked whether it writes at all.
+        context.Opportunities++;
+
         if (First(summary.Things, own: false) is { } written)
         {
-            context.ReportDiagnostic(Diagnostic.Create(
-                Descriptors.InlineConcern,
+            context.Add(
+                method,
                 written.Written.Location,
                 $"{where} is a concern around '{wrapped.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}' and "
                     + $"writes '{written.Type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}'",
-                "leave the write to the act it wraps, or make this an act of its own"));
+                "leave the write to the act it wraps, or make this an act of its own");
         }
     }
 

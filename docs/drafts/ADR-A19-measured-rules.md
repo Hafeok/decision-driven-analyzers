@@ -130,6 +130,18 @@ gap is also said apart in two numbers, because they ask for different work: a de
 retries wants a retry, and an act that falls short with everything retried wants a dependency
 taken out of it (`WiringIsRead`).
 
+**One classification.** The act measures were read from built assemblies and the act rules from
+source, and on a real solution each found twelve unreturned changes of which six were the same. A
+tolerance would have gated on a number the rule did not agree with. Three ways were weighed: teach
+the assembly reader more, which narrows the gap and never closes it; have the generator embed the
+counts, which puts method names into shipped assemblies; or have the rules say their own count.
+The last was chosen. Each act rule now examines a type into a count and reports from it, DD0032
+runs the same code and says the count as information, the compiler writes it to its error log,
+and the facts command reads it there. The compiler's error log carries information and drops
+hidden findings, which is why the count is information. The cost is that these four measures
+exist only where acts are declared; the command's own reading remains for proposed acts
+(`RulesReportTheActFacts`).
+
 **Three readings were wrong on real solutions and are corrected.** A Razor view's compiled class
 was proposed as an act: generated code is now left out, by the source the PDB names. A solution
 with its own logger read as having no mixed concern: a type called a logger is observability, and
